@@ -3,7 +3,7 @@
 
 #include <string>
 
-#define MAX_HEADER_MSG (9)
+#define MAX_HEADER_MSG (10)
 #define MAX_RECORD_BC_MSG (13)
 
 /*****************Enum cmds*****************************/
@@ -27,6 +27,7 @@ typedef enum{
   E_CMD_MESSAGE_ROTOR,
   E_CMD_MESSAGE_SUCTION,
   E_CMD_MESSAGE_SECONDARY_SHIP,
+  E_CMD_MESSAGE_HEADING_HOLDING,
   E_CMD_MESSAGE_UNKNOWN=0x99
 }eCmdMsg;
 
@@ -196,6 +197,11 @@ typedef struct{
   bool sailOnOff;
   int sailRotDir;
 }sSecShipInf;
+
+typedef struct{
+  bool enable;
+  float heading;
+}sHdgHold;
 
 
 #endif

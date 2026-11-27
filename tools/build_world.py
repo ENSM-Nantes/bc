@@ -1,0 +1,1181 @@
+#!/usr/bin/env python3
+import argparse
+import concurrent.futures
+import http.client
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+import zlib
+
+import numpy as np
+from osgeo import gdal, ogr, osr
+from PIL import Image
+from scipy import ndimage
+
+gdal.UseExceptions()
+
+WMS = "https://data.geopf.fr/wms-r/wms"
+WFS = "https://data.geopf.fr/wfs/ows"
+WCS_BATHY = "https://ows.emodnet-bathymetry.eu/wcs"
+LAYER_DEM = "ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES"
+LAYER_ORTHO = "ORTHOIMAGERY.ORTHOPHOTOS"
+LAYER_HYDRO = "BDTOPO_V3:surface_hydrographique"
+NAVIGABLE = ("Ecoulement naturel", "Retenue-bassin portuaire")
+USER_AGENT = "bc-world-builder"
+OVERPASS = ("https://overpass-api.de/api/interpreter",
+            "https://overpass.kumi.systems/api/interpreter",
+            "https://overpass.private.coffee/api/interpreter")
+BUILDING_KEYS = ("building", "building:part")
+ORIGIN_RE = re.compile(r"Coordinate origin \(0,0,0\): lat ([-\d.]+), lon ([-\d.]+)")
+LAYER_BUILDINGS = "BDTOPO_V3:batiment"
+PALETTE = ("#ebe7df", "#dedcd6", "#e8e0cf")
+WALL_MATERIAL = {"1": "stone", "2": "stone", "3": "concrete", "4": "brick", "5": "plaster", "6": "wood"}
+ROOF_MATERIAL = {"1": "roof_tiles", "2": "slate", "3": "metal", "4": "concrete"}
+BUILDING_TYPE = {"Commercial et services": "commercial", "Industriel": "industrial", "Agricole": "farm_auxiliary",
+                 "Annexe": "shed", "Religieux": "religious", "Sportif": "sports_hall"}
+WITH_LEVELS = ("Résidentiel", "Commercial et services", "Indifférencié")
+SHADE = (0.68, 0.82, 1.0, 0.9)
+TERRACOTTA = "#b5653f"
+SEABED_SHALLOW = np.array([176.0, 160.0, 118.0])
+SEABED_DEEP = np.array([38.0, 62.0, 72.0])
+
+
+class Grid:
+    def __init__(self, lon0, lat0, lon1, lat1, size):
+        self.lon0, self.lat0, self.lon1, self.lat1, self.size = lon0, lat0, lon1, lat1, size
+        self.dx = (lon1 - lon0) / (size - 1)
+        self.dy = (lat1 - lat0) / (size - 1)
+
+    def bounds(self):
+        return (self.lon0 - self.dx / 2, self.lat0 - self.dy / 2,
+                self.lon1 + self.dx / 2, self.lat1 + self.dy / 2)
+
+    def geotransform(self):
+        w, s, e, n = self.bounds()
+        return (w, self.dx, 0.0, n, 0.0, -self.dy)
+
+
+def fetch(url, path):
+    if os.path.exists(path) and os.path.getsize(path) > 0:
+        return path
+    print("  download", os.path.basename(path))
+    for attempt in range(4):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=600) as r, open(path + ".part", "wb") as f:
+                shutil.copyfileobj(r, f)
+            os.replace(path + ".part", path)
+            return path
+        except (urllib.error.URLError, http.client.HTTPException, OSError):
+            if attempt == 3:
+                raise
+            time.sleep(10 * (attempt + 1))
+
+
+def wms_url(layer, s, w, n, e, width, height, fmt):
+    return WMS + "?" + urllib.parse.urlencode({
+        "SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetMap",
+        "LAYERS": layer, "STYLES": "", "CRS": "EPSG:4326",
+        "BBOX": f"{s},{w},{n},{e}", "WIDTH": width, "HEIGHT": height, "FORMAT": fmt,
+    })
+
+
+def land_elevation(grid, cache, tag, surface_max):
+    w, s, e, n = grid.bounds()
+    path = fetch(wms_url(LAYER_DEM, s, w, n, e, grid.size, grid.size, "image/geotiff"),
+                 os.path.join(cache, f"{tag}_dem.tif"))
+    a = gdal.Open(path).ReadAsArray().astype(np.float64)
+    valid = (a > -50) & (a < 5000)
+    cells = max(1, int(round(20.0 / (grid.dy * 111320.0))))
+    flat = local_std(np.where(valid, a, 0.0), cells) < 0.05
+    candidate = flat & valid & (a < surface_max)
+    labels, _ = ndimage.label(candidate)
+    seed = ndimage.binary_dilation(~valid | (a < 0.0)) & candidate
+    touching = np.unique(labels[seed])
+    fill = np.isin(labels, touching[touching > 0])
+    valid &= ~(fill | ((box_mean(fill.astype(np.float64), cells) > 0) & (a < 1.0)))
+    return a, valid
+
+
+def box_mean(a, r):
+    p = np.pad(a, r, mode="edge")
+    c = np.cumsum(np.cumsum(p, 0), 1)
+    c = np.pad(c, ((1, 0), (1, 0)))
+    k = 2 * r + 1
+    return (c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]) / (k * k)
+
+
+def local_std(a, r):
+    return np.sqrt(np.maximum(box_mean(a * a, r) - box_mean(a, r) ** 2, 0.0))
+
+
+def bathymetry(grid, cache, tag):
+    w, s, e, n = grid.bounds()
+    m = 0.02
+    url = WCS_BATHY + "?" + urllib.parse.urlencode([
+        ("SERVICE", "WCS"), ("VERSION", "2.0.1"), ("REQUEST", "GetCoverage"),
+        ("COVERAGEID", "emodnet__mean"),
+        ("SUBSET", f"Lat({s - m},{n + m})"), ("SUBSET", f"Long({w - m},{e + m})"),
+        ("FORMAT", "image/tiff"),
+    ])
+    path = fetch(url, os.path.join(cache, f"{tag}_bathy.tif"))
+    ds = gdal.Warp("", path, format="MEM", dstSRS="EPSG:4326", outputBounds=grid.bounds(),
+                   width=grid.size, height=grid.size, resampleAlg="bilinear",
+                   srcNodata=0, dstNodata=float("nan"))
+    band = ds.GetRasterBand(1)
+    a = band.ReadAsArray()
+    mask_ds = gdal.GetDriverByName("MEM").Create("", grid.size, grid.size, 1, gdal.GDT_Byte)
+    mask_ds.GetRasterBand(1).WriteArray(np.isfinite(a).astype(np.uint8))
+    band.WriteArray(np.where(np.isfinite(a), a, 0.0))
+    gdal.FillNodata(band, mask_ds.GetRasterBand(1), maxSearchDist=grid.size, smoothingIterations=2)
+    a = band.ReadAsArray().astype(np.float64)
+    return np.where(np.isfinite(a), a, np.nan)
+
+
+def water_polygons(grid, cache, tag, min_area):
+    w, s, e, n = grid.bounds()
+    features, start, page = [], 0, 1000
+    while True:
+        url = WFS + "?" + urllib.parse.urlencode({
+            "SERVICE": "WFS", "VERSION": "2.0.0", "REQUEST": "GetFeature",
+            "TYPENAMES": LAYER_HYDRO, "SRSNAME": "EPSG:4326",
+            "BBOX": f"{s},{w},{n},{e},urn:ogc:def:crs:EPSG::4326",
+            "OUTPUTFORMAT": "application/json", "COUNT": page, "STARTINDEX": start,
+        })
+        with open(fetch(url, os.path.join(cache, f"{tag}_hydro_{start}.json"))) as f:
+            batch = json.load(f)["features"]
+        features += batch
+        if len(batch) < page:
+            break
+        start += page
+    m_per_deg2 = 111320.0 * 111320.0 * np.cos(np.radians((s + n) / 2))
+    keep = []
+    for feat in features:
+        if feat["properties"].get("nature") not in NAVIGABLE:
+            continue
+        g = ogr.CreateGeometryFromJson(json.dumps(feat["geometry"]))
+        if g.GetArea() * m_per_deg2 >= min_area:
+            keep.append((g, feat["properties"].get("nature") == "Retenue-bassin portuaire"))
+    return keep
+
+
+def rasterize(grid, geoms, all_touched=False):
+    ds = gdal.GetDriverByName("MEM").Create("", grid.size, grid.size, 1, gdal.GDT_Byte)
+    ds.SetGeoTransform(grid.geotransform())
+    srs = osr.SpatialReference()
+    srs.ImportFromEPSG(4326)
+    srs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    ds.SetProjection(srs.ExportToWkt())
+    src = ogr.GetDriverByName("Memory").CreateDataSource("")
+    layer = src.CreateLayer("water", srs, ogr.wkbMultiPolygon)
+    for g in geoms:
+        f = ogr.Feature(layer.GetLayerDefn())
+        f.SetGeometry(g)
+        layer.CreateFeature(f)
+    gdal.RasterizeLayer(ds, [1], layer, burn_values=[1], options=["ALL_TOUCHED=TRUE"] if all_touched else [])
+    return ds.ReadAsArray().astype(bool)
+
+
+def distance_m(grid, mask):
+    drv = gdal.GetDriverByName("MEM")
+    src = drv.Create("", grid.size, grid.size, 1, gdal.GDT_Byte)
+    src.SetGeoTransform(grid.geotransform())
+    src.GetRasterBand(1).WriteArray(mask.astype(np.uint8))
+    dst = drv.Create("", grid.size, grid.size, 1, gdal.GDT_Float32)
+    dst.SetGeoTransform(grid.geotransform())
+    gdal.ComputeProximity(src.GetRasterBand(1), dst.GetRasterBand(1), ["VALUES=1", "DISTUNITS=PIXEL"])
+    cell = (grid.dx * 111320.0 * math.cos(math.radians(grid.lat0)) + grid.dy * 111320.0) / 2.0
+    return dst.ReadAsArray() * cell
+
+
+def apply_port(grid, h, port, args):
+    lines = []
+    rings = []
+    for quay in port["quays"]:
+        g = ogr.Geometry(ogr.wkbLineString)
+        for lon, lat, _ in quay["coords"]:
+            g.AddPoint_2D(lon, lat)
+        lines.append(g)
+        if quay["closed"]:
+            ring = ogr.Geometry(ogr.wkbLinearRing)
+            for lon, lat, _ in quay["coords"]:
+                ring.AddPoint_2D(lon, lat)
+            poly = ogr.Geometry(ogr.wkbPolygon)
+            poly.AddGeometry(ring)
+            rings.append(poly)
+    near = distance_m(grid, rasterize(grid, lines, all_touched=True)) < args.wall_band
+    solid = rasterize(grid, rings) if rings else np.zeros_like(near)
+    locks = rasterize(grid, [ogr.CreateGeometryFromJson(json.dumps(g)) for g in port["locks"]])
+    h[near | solid | locks] = -args.fill_depth
+
+
+def build_heights(grid, cache, tag, args, port=None):
+    print(f"[{tag}] {grid.size}x{grid.size}, "
+          f"{grid.dx * 111320 * np.cos(np.radians(grid.lat0)):.1f} m x {grid.dy * 111320:.1f} m per cell")
+    land, valid = land_elevation(grid, cache, tag, args.water_surface_max)
+    sea = bathymetry(grid, cache, tag) + args.bathy_offset
+    sea = np.where(np.isnan(sea), -args.fill_depth, sea)
+    polygons = water_polygons(grid, cache, tag, args.min_water_area)
+    water = rasterize(grid, [g for g, _ in polygons])
+    basin = rasterize(grid, [g for g, is_basin in polygons if is_basin])
+    shelf = -np.minimum(0.5 + distance_m(grid, valid & (land > 0)) / 20.0, 2.0)
+    h = np.where(valid, land, np.minimum(sea, shelf))
+    underwater = valid & (land < 0)
+    seam = np.clip(distance_m(grid, ~valid) / 100.0, 0.0, 1.0)
+    h[underwater] = (land * seam + np.minimum(sea, shelf) * (1.0 - seam))[underwater]
+    flooded = water & (~valid | (land >= 0))
+    bank = -np.minimum(args.fill_depth, 1.0 + distance_m(grid, valid & (land > 0) & ~water) / 10.0)
+    profile = np.where(basin, -args.fill_depth, bank)
+    blend = np.clip(distance_m(grid, ~water & ~(valid & (land > 0))) / 300.0, 0.0, 1.0)
+    blend = np.where(basin, 1.0, blend)
+    deep = np.minimum(sea, profile)
+    h[flooded] = (sea * (1.0 - blend) + deep * blend)[flooded]
+    if args.min_depth > 0:
+        h[h < 0] = np.minimum(h[h < 0], -args.min_depth)
+    if args.exceptions:
+        with open(args.exceptions) as f:
+            for feat in json.load(f)["features"]:
+                props = feat.get("properties") or {}
+                mask = rasterize(grid, [ogr.CreateGeometryFromJson(json.dumps(feat["geometry"]))])
+                if "depth" in props:
+                    ledge = (distance_m(grid, mask) < 30.0) & (h < 2.0)
+                    h[mask | ledge] = -float(props["depth"])
+                elif "height" in props:
+                    h[mask] = float(props["height"])
+    if port:
+        apply_port(grid, h, port, args)
+    h[np.abs(h) < 0.01] = np.where(h[np.abs(h) < 0.01] >= 0, 0.01, -0.01)
+    print(f"[{tag}] land {100 * (h > 0).mean():.0f}%, masked water {100 * flooded.mean():.1f}%, "
+          f"min {h.min():.1f} m, max {h.max():.1f} m")
+    return h
+
+
+def carve(coarse, cg, fine, fg):
+    out = coarse.copy()
+    half_c = cg.dx / fg.dx / 2
+    half_r = cg.dy / fg.dy / 2
+    for i in range(cg.size):
+        lat = cg.lat1 - i * cg.dy
+        if not (fg.lat0 + cg.dy <= lat <= fg.lat1 - cg.dy):
+            continue
+        r = (fg.lat1 - lat) / fg.dy
+        for j in range(cg.size):
+            lon = cg.lon0 + j * cg.dx
+            if not (fg.lon0 + cg.dx <= lon <= fg.lon1 - cg.dx):
+                continue
+            c = (lon - fg.lon0) / fg.dx
+            block = fine[int(max(r - half_r, 0)):int(r + half_r) + 1,
+                         int(max(c - half_c, 0)):int(c + half_c) + 1]
+            out[i, j] = min(out[i, j], block.min() - 0.5)
+    return out
+
+
+def texture(grid, size, cache, tag, out_path, h):
+    path = fetch(wms_url(LAYER_ORTHO, grid.lat0, grid.lon0, grid.lat1, grid.lon1, size, size, "image/jpeg"),
+                 os.path.join(cache, f"{tag}_ortho_{size}.jpg"))
+    img = np.asarray(Image.open(path).convert("RGB")).astype(np.float32)
+    depth = -np.asarray(Image.fromarray(h.astype(np.float32), mode="F").resize((size, size), Image.BILINEAR))
+    w = np.clip((depth - 0.3) / 1.5, 0.0, 1.0)[..., None]
+    t = np.clip(depth / 12.0, 0.0, 1.0)[..., None]
+    seabed = SEABED_SHALLOW * (1.0 - t) + SEABED_DEEP * t
+    lum = img.mean(axis=2, keepdims=True)
+    seabed *= 0.85 + 0.15 * lum / max(float(lum.mean()), 1.0)
+    out = img * (1.0 - w) + seabed * w
+    Image.fromarray(out.clip(0, 255).astype(np.uint8)).save(out_path, quality=92)
+
+
+def write_f32(h, path):
+    np.flipud(h).astype("<f4").tofile(path)
+
+
+def ini_block(i, grid, h, height_name, texture_name):
+    return "\n".join([
+        f"HeightMap({i})={height_name}",
+        f"Texture({i})={texture_name}",
+        f"TerrainLong({i})={grid.lon0!r}",
+        f"TerrainLat({i})={grid.lat0!r}",
+        f"TerrainLongExtent({i})={grid.lon1 - grid.lon0!r}",
+        f"TerrainLatExtent({i})={grid.lat1 - grid.lat0!r}",
+        f"TerrainHeightMapRows({i})={grid.size}",
+        f"TerrainHeightMapColumns({i})={grid.size}",
+        f"TerrainMaxHeight({i})={max(h.max(), 1.0):.3f}",
+        f"SeaMaxDepth({i})={max(-h.min(), 1.0):.3f}",
+    ]) + "\n"
+
+
+def fetch_overpass(query, path, marker=b"<osm"):
+    if os.path.exists(path) and os.path.getsize(path) > 0:
+        return path
+    print("  download", os.path.basename(path))
+    body = urllib.parse.urlencode({"data": query}).encode()
+    for attempt in range(8):
+        url = OVERPASS[attempt % len(OVERPASS)]
+        try:
+            req = urllib.request.Request(url, data=body, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=600) as r:
+                data = r.read()
+            if marker in data[:500]:
+                with open(path, "wb") as f:
+                    f.write(data)
+                return path
+        except (urllib.error.URLError, OSError):
+            pass
+        print(f"  overpass busy ({url}), retrying")
+        time.sleep(10 * (attempt + 1))
+    raise RuntimeError("Overpass download failed")
+
+
+def bdtopo_features(lon0, lat0, lon1, lat1, cache, tag, layer=LAYER_BUILDINGS):
+    features, start, page = [], 0, 5000
+    while True:
+        url = WFS + "?" + urllib.parse.urlencode({
+            "SERVICE": "WFS", "VERSION": "2.0.0", "REQUEST": "GetFeature",
+            "TYPENAMES": layer, "SRSNAME": "EPSG:4326",
+            "BBOX": f"{lat0},{lon0},{lat1},{lon1},urn:ogc:def:crs:EPSG::4326",
+            "OUTPUTFORMAT": "application/json", "COUNT": page, "STARTINDEX": start,
+        })
+        with open(fetch(url, os.path.join(cache, f"{tag}_{start}.json"))) as f:
+            batch = json.load(f)["features"]
+        features += batch
+        if len(batch) < page:
+            return features
+        start += page
+
+
+def bdtopo_tags(p):
+    usage = p.get("usage_1") or ""
+    wall = p.get("hauteur")
+    ground, top = p.get("altitude_minimale_sol"), p.get("altitude_maximale_toit")
+    levels = p.get("nombre_d_etages")
+    if wall and not levels and usage in WITH_LEVELS:
+        levels = max(1, round(wall / 3.0))
+    kind = BUILDING_TYPE.get(usage, "yes")
+    if usage == "Résidentiel":
+        kind = "apartments" if (levels or 0) >= 3 else "house"
+    tags = {"building": kind}
+    roof = (top - ground - wall) if (wall and ground is not None and top is not None) else 0.0
+    if wall and roof > 1.0 and usage in ("Résidentiel", "Indifférencié"):
+        roof = min(roof, 6.0)
+        tags.update({"height": f"{wall + roof:.1f}", "roof:shape": "hipped", "roof:height": f"{roof:.1f}"})
+    elif wall:
+        tags["height"] = f"{wall:.1f}"
+    if levels and usage in WITH_LEVELS:
+        tags["building:levels"] = str(int(levels))
+    material = WALL_MATERIAL.get((p.get("materiaux_des_murs") or " ")[0])
+    if material:
+        tags["building:material"] = material
+    if material in (None, "plaster", "concrete"):
+        tags["building:colour"] = PALETTE[zlib.crc32((p.get("cleabs") or "").encode()) % len(PALETTE)]
+    roof_material = ROOF_MATERIAL.get((p.get("materiaux_de_la_toiture") or " ")[0])
+    if not roof_material:
+        roof_material = "slate" if "roof:shape" in tags else "concrete"
+    tags["roof:material"] = roof_material
+    if roof_material == "roof_tiles":
+        tags["roof:colour"] = TERRACOTTA
+    return tags
+
+
+def bdtopo_osm(features, path):
+    root = ET.Element("osm", version="0.6", generator="build_world")
+    nodes, ways, rels = [], [], []
+    ids = {"n": 0, "w": 0, "r": 0}
+
+    def new_id(kind):
+        ids[kind] += 1
+        return str(ids[kind])
+
+    def ring_way(ring, tags=None):
+        pts = [pt[:2] for pt in ring]
+        if len(pts) > 1 and pts[0] == pts[-1]:
+            pts = pts[:-1]
+        if len(pts) < 3:
+            return None
+        way = ET.Element("way", id=new_id("w"), version="1")
+        refs = []
+        for lon, lat in pts:
+            nid = new_id("n")
+            nodes.append(ET.Element("node", id=nid, version="1", lat=f"{lat:.7f}", lon=f"{lon:.7f}"))
+            refs.append(nid)
+        for r in refs + refs[:1]:
+            ET.SubElement(way, "nd", ref=r)
+        for k, v in (tags or {}).items():
+            ET.SubElement(way, "tag", k=k, v=v)
+        ways.append(way)
+        return way.get("id")
+
+    for feat in features:
+        geom = feat.get("geometry") or {}
+        polys = geom.get("coordinates") or []
+        if geom.get("type") == "Polygon":
+            polys = [polys]
+        tags = bdtopo_tags(feat["properties"])
+        if len(polys) == 1 and len(polys[0]) == 1:
+            ring_way(polys[0][0], tags)
+            continue
+        members = []
+        for poly in polys:
+            for k, ring in enumerate(poly):
+                wid = ring_way(ring)
+                if wid:
+                    members.append((wid, "outer" if k == 0 else "inner"))
+        if not members:
+            continue
+        rel = ET.Element("relation", id=new_id("r"), version="1")
+        for wid, role in members:
+            ET.SubElement(rel, "member", type="way", ref=wid, role=role)
+        for k, v in dict(tags, type="multipolygon").items():
+            ET.SubElement(rel, "tag", k=k, v=v)
+        rels.append(rel)
+    root.extend(nodes + ways + rels)
+    ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
+
+
+def has_building_tag(el):
+    return any(t.get("k") in BUILDING_KEYS for t in el.iter("tag"))
+
+
+def building_tiles(osm_path, lon0, lat0, lon1, lat1, tile_m):
+    step = 0.0002
+    lat_size = max(step, round(tile_m / 111320.0 / step) * step)
+    lon_size = max(step, round(tile_m / (111320.0 * math.cos(math.radians((lat0 + lat1) / 2))) / step) * step)
+    lat_start = math.floor(lat0 / 0.0001) * 0.0001
+    lon_start = math.floor(lon0 / 0.0001) * 0.0001
+    ny = math.ceil((lat1 - lat_start) / lat_size)
+    nx = math.ceil((lon1 - lon_start) / lon_size)
+
+    root = ET.parse(osm_path).getroot()
+    nodes = {n.get("id"): n for n in root.iter("node")}
+    ways = {w.get("id"): w for w in root.iter("way")}
+
+    def centre(way_list):
+        pts = [nodes[nd.get("ref")] for w in way_list for nd in w.iter("nd") if nd.get("ref") in nodes]
+        if not pts:
+            return None
+        return (sum(float(n.get("lat")) for n in pts) / len(pts),
+                sum(float(n.get("lon")) for n in pts) / len(pts))
+
+    def tile_of(c):
+        if c is None:
+            return None
+        i = int((c[1] - lon_start) // lon_size)
+        j = int((c[0] - lat_start) // lat_size)
+        if 0 <= i < nx and 0 <= j < ny:
+            return i, j
+        return None
+
+    content = {}
+    claimed = set()
+    for rel in root.iter("relation"):
+        members = [ways[m.get("ref")] for m in rel.iter("member") if m.get("type") == "way" and m.get("ref") in ways]
+        key = tile_of(centre(members))
+        if key is None:
+            continue
+        entry = content.setdefault(key, ([], []))
+        entry[1].append(rel)
+        for w in members:
+            if w.get("id") not in claimed:
+                claimed.add(w.get("id"))
+                entry[0].append(w)
+    for w in ways.values():
+        if w.get("id") in claimed or not has_building_tag(w):
+            continue
+        key = tile_of(centre([w]))
+        if key is not None:
+            content.setdefault(key, ([], []))[0].append(w)
+
+    tiles = []
+    for (i, j), (tile_ways, tile_rels) in sorted(content.items()):
+        s = round(lat_start + j * lat_size, 4)
+        w_ = round(lon_start + i * lon_size, 4)
+        out = ET.Element("osm", version="0.6", generator="build_world")
+        ET.SubElement(out, "bounds", minlat=f"{s:.4f}", minlon=f"{w_:.4f}",
+                      maxlat=f"{s + lat_size:.4f}", maxlon=f"{w_ + lon_size:.4f}")
+        refs = []
+        seen = set()
+        for w in tile_ways:
+            for nd in w.iter("nd"):
+                r = nd.get("ref")
+                if r in nodes and r not in seen:
+                    seen.add(r)
+                    refs.append(r)
+        for r in refs:
+            out.append(nodes[r])
+        for w in tile_ways:
+            out.append(w)
+        for rel in tile_rels:
+            out.append(rel)
+        tiles.append((f"osm_{i}_{j}", out, len(tile_ways)))
+    return tiles
+
+
+def run_osm2world(o2w_dir, lod, osm_file, obj_file):
+    if os.path.exists(obj_file) and os.path.getsize(obj_file) > 0:
+        return obj_file
+    tmp = obj_file[:-4] + ".part.obj"
+    subprocess.run([os.path.join(o2w_dir, "osm2world.sh"), "convert", f"--lod={lod}",
+                    "-i", os.path.abspath(osm_file), "-o", os.path.abspath(tmp)],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+    with open(tmp + ".mtl") as f:
+        mtl = f.read().replace(os.path.basename(tmp) + ".mtl", os.path.basename(obj_file) + ".mtl")
+    with open(obj_file + ".mtl", "w") as f:
+        f.write(mtl)
+    with open(tmp) as f, open(obj_file, "w") as g:
+        for line in f:
+            g.write(line.replace(os.path.basename(tmp) + ".mtl", os.path.basename(obj_file) + ".mtl"))
+    os.remove(tmp)
+    os.remove(tmp + ".mtl")
+    return obj_file
+
+
+def read_mtl(path):
+    header, blocks = [], []
+    with open(path) as f:
+        for line in f:
+            if line.startswith("newmtl"):
+                blocks.append((line.split()[1], [line]))
+            elif blocks:
+                blocks[-1][1].append(line)
+            else:
+                header.append(line)
+    return header, blocks
+
+
+def mtl_info(lines):
+    kd, src = (0.5, 0.5, 0.5), None
+    for line in lines:
+        if line.startswith("Kd"):
+            kd = tuple(float(x) for x in line.split()[1:4])
+        elif line.startswith("map_Kd"):
+            src = line.split()[-1]
+    return kd, src
+
+
+def bake_texture(tex_dir, tex_size, src, kd, overlay=None, shade=1.0):
+    factor = np.clip(2.0 * np.array(kd), 0.0, 1.0)
+    rel = src.split("/textures/", 1)[-1] if "/textures/" in src else os.path.basename(src)
+    stem, ext = os.path.splitext(rel.replace("/", "_"))
+    tint = "" if np.allclose(factor, 1.0, atol=0.01) else "_" + "".join(f"{int(round(c * 255)):02x}" for c in factor)
+    if shade != 1.0:
+        tint += f"_s{int(round(shade * 100))}"
+    name = f"{stem}{tint}_windows.jpg" if overlay else f"{stem}{tint}{ext}"
+    dst = os.path.join(tex_dir, name)
+    if os.path.exists(dst):
+        return name
+    img = Image.open(src).convert("RGBA")
+    img.thumbnail((tex_size, tex_size))
+    a = np.asarray(img).astype(np.float32)
+    a[..., :3] *= factor
+    if overlay:
+        o = np.asarray(Image.open(overlay).convert("RGBA").resize(img.size)).astype(np.float32)
+        alpha = o[..., 3:4] / 255.0
+        a[..., :3] = o[..., :3] * alpha + a[..., :3] * (1.0 - alpha)
+    a[..., :3] *= shade
+    out = a.clip(0, 255).astype(np.uint8)
+    if overlay or ext.lower() in (".jpg", ".jpeg"):
+        Image.fromarray(out[..., :3]).save(dst, quality=90)
+    else:
+        Image.fromarray(out).save(dst)
+    return name
+
+
+def facing(n):
+    az = math.degrees(math.atan2(n[0], -n[2])) % 360.0
+    return int(((az + 45.0) % 360.0) // 90.0)
+
+
+def install_model(obj_file, model_dir, tex_dir, tex_size, shading, min_up):
+    os.makedirs(model_dir, exist_ok=True)
+    origin = None
+    faces = 0
+    material = ""
+    emitted = None
+    verts = []
+    used_plain = set()
+    used_tex = set()
+    tex_cache = {}
+    header, blocks = read_mtl(obj_file + ".mtl")
+    info = {name: mtl_info(lines) for name, lines in blocks}
+    windows = {n for n, (_, src) in info.items() if src and "Windows" in src}
+    composite = {}
+    dropped = set(windows)
+    for n in windows:
+        m = re.fullmatch(r"(MAT_\d+)_1", n)
+        base = m.group(1) + "_0" if m else None
+        if base in info and info[base][1]:
+            composite[n] = base
+            dropped.discard(n)
+            dropped.add(base)
+
+    def texture_for(name, side):
+        key = (name, side)
+        if key not in tex_cache:
+            shade = 1.0 if side is None else SHADE[side]
+            kd, src = info[name]
+            if name in composite:
+                base_kd, base_src = info[composite[name]]
+                tex_cache[key] = bake_texture(tex_dir, tex_size, base_src, base_kd, overlay=src, shade=shade)
+            else:
+                tex_cache[key] = bake_texture(tex_dir, tex_size, src, kd, shade=shade)
+        return tex_cache[key]
+
+    with open(obj_file) as f, open(os.path.join(model_dir, "model.obj"), "w") as g:
+        for line in f:
+            if origin is None:
+                m = ORIGIN_RE.search(line)
+                if m:
+                    origin = (float(m.group(1)), float(m.group(2)))
+            if line.startswith("v "):
+                verts.append(tuple(float(x) for x in line.split()[1:4]))
+            elif line.startswith("mtllib"):
+                line = "mtllib model.obj.mtl\n"
+            elif line.startswith("usemtl"):
+                material = line.split()[1]
+                continue
+            elif line.startswith("f "):
+                if material.startswith("TERRAIN") or material in dropped:
+                    continue
+                if info.get(material, (None, None))[1]:
+                    side = None
+                    if shading:
+                        idx = [obj_index(t.split("/")[0], len(verts)) for t in line.split()[1:4]]
+                        a, b, c = (np.array(verts[i - 1]) for i in idx)
+                        n = np.cross(b - a, c - a)
+                        norm = np.linalg.norm(n)
+                        if norm > 0 and abs(n[1]) / norm < min_up:
+                            side = facing(n)
+                    tex = texture_for(material, side)
+                    used_tex.add(tex)
+                    target = "T_" + os.path.splitext(tex)[0]
+                else:
+                    target = material
+                    used_plain.add(material)
+                if target != emitted:
+                    g.write(f"usemtl {target}\n")
+                    emitted = target
+                faces += 1
+            g.write(line)
+    with open(os.path.join(model_dir, "model.obj.mtl"), "w") as g:
+        g.writelines(header)
+        for name, lines in blocks:
+            if name in used_plain:
+                g.writelines(lines)
+        for tex in sorted(used_tex):
+            g.write(f"newmtl T_{os.path.splitext(tex)[0]}\nKa 1.0 1.0 1.0\nKd 1.0 1.0 1.0\n"
+                    f"Ks 0.0 0.0 0.0\nmap_Ka ../osm_textures/{tex}\nmap_Kd ../osm_textures/{tex}\n\n")
+    with open(os.path.join(model_dir, "object.ini"), "w") as f:
+        f.write('FileName="model.obj"\nScaleFactor=1.0\n')
+    return origin, faces
+
+
+def obj_index(token, count):
+    i = int(token)
+    return i if i > 0 else count + i + 1
+
+
+def texture_roofs(model_dir, origin, cache, name, size, min_up):
+    path = os.path.join(model_dir, "model.obj")
+    with open(path) as f:
+        lines = f.readlines()
+    verts = []
+    nvt = nvn = 0
+    kept = []
+    roofs = []
+    for line in lines:
+        if line.startswith("v "):
+            verts.append(tuple(float(x) for x in line.split()[1:4]))
+        elif line.startswith("vt"):
+            nvt += 1
+        elif line.startswith("vn"):
+            nvn += 1
+        elif line.startswith("f "):
+            corners = []
+            for tok in line.split()[1:]:
+                parts = tok.split("/")
+                vi = obj_index(parts[0], len(verts))
+                ni = obj_index(parts[2], nvn) if len(parts) > 2 and parts[2] else None
+                corners.append((vi, ni))
+            a, b, c = (np.array(verts[corners[k][0] - 1]) for k in range(3))
+            n = np.cross(b - a, c - a)
+            norm = np.linalg.norm(n)
+            if norm > 0 and abs(n[1]) / norm >= min_up:
+                roofs.append(corners)
+                continue
+        kept.append(line)
+    if not roofs:
+        return 0
+
+    lat0, lon0 = origin
+    m_lat = 111319.49
+    m_lon = 111319.49 * math.cos(math.radians(lat0))
+    used = sorted({vi for face in roofs for vi, _ in face})
+    xs = np.array([verts[vi - 1][0] for vi in used])
+    zs = np.array([verts[vi - 1][2] for vi in used])
+    west = lon0 + (xs.min() - 2) / m_lon
+    east = lon0 + (xs.max() + 2) / m_lon
+    south = lat0 - (zs.max() + 2) / m_lat
+    north = lat0 - (zs.min() - 2) / m_lat
+    photo = fetch(wms_url(LAYER_ORTHO, south, west, north, east, size, size, "image/jpeg"),
+                  os.path.join(cache, f"roof_{name}_{size}_{south:.6f}_{west:.6f}.jpg"))
+    shutil.copyfile(photo, os.path.join(model_dir, "roof.jpg"))
+
+    vt_of = {}
+    extra = []
+    for vi in used:
+        x, _, z = verts[vi - 1]
+        u = (lon0 + x / m_lon - west) / (east - west)
+        v = (lat0 - z / m_lat - south) / (north - south)
+        extra.append(f"vt {u:.6f} {v:.6f}\n")
+        vt_of[vi] = nvt + len(extra)
+    extra.append("usemtl ROOF_PHOTO\n")
+    for face in roofs:
+        extra.append("f " + " ".join(f"{vi}/{vt_of[vi]}/{ni}" if ni else f"{vi}/{vt_of[vi]}"
+                                     for vi, ni in face) + "\n")
+    with open(path, "w") as f:
+        f.writelines(kept + extra)
+    with open(os.path.join(model_dir, "model.obj.mtl"), "a") as f:
+        f.write("\nnewmtl ROOF_PHOTO\nKa 1.0 1.0 1.0\nKd 1.0 1.0 1.0\nmap_Ka roof.jpg\nmap_Kd roof.jpg\n")
+    return len(roofs)
+
+
+def build_buildings(out, bbox, args):
+    lon0, lat0, lon1, lat1 = bbox
+    print(f"[buildings] {args.building_source} {lon0},{lat0} -> {lon1},{lat1}, "
+          f"tiles {args.tile_size:.0f} m, lod {args.lod}")
+    tag = f"buildings_{lon0}_{lat0}_{lon1}_{lat1}"
+    if args.building_source == "bdtopo":
+        osm_path = os.path.join(args.cache, f"bdtopo_{tag}.osm")
+        if not os.path.exists(osm_path):
+            bdtopo_osm(bdtopo_features(lon0, lat0, lon1, lat1, args.cache, f"bdtopo_{tag}"), osm_path)
+    else:
+        query = (f"[out:xml][timeout:300][bbox:{lat0},{lon0},{lat1},{lon1}];"
+                 "(way[\"building\"];way[\"building:part\"];relation[\"building\"];relation[\"building:part\"];);"
+                 "(._;>;);out body;")
+        osm_path = fetch_overpass(query, os.path.join(args.cache, tag + ".osm"))
+    tiles = building_tiles(osm_path, lon0, lat0, lon1, lat1, args.tile_size)
+    work = os.path.join(args.cache, f"{tag}_{args.building_source}_{args.tile_size:.0f}m_lod{args.lod}")
+    os.makedirs(work, exist_ok=True)
+    for name, tree, _ in tiles:
+        ET.ElementTree(tree).write(os.path.join(work, name + ".osm"), encoding="utf-8", xml_declaration=True)
+
+    land_dir = os.path.join(out, "models", "LandObject")
+    os.makedirs(land_dir, exist_ok=True)
+    for d in os.listdir(land_dir):
+        if d.startswith("osm_"):
+            shutil.rmtree(os.path.join(land_dir, d))
+    tex_dir = os.path.join(land_dir, "osm_textures")
+    os.makedirs(tex_dir, exist_ok=True)
+
+    def convert(name):
+        return run_osm2world(args.osm2world, args.lod, os.path.join(work, name + ".osm"),
+                             os.path.join(work, name + ".obj"))
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        objs = list(pool.map(convert, [t[0] for t in tiles]))
+
+    entries = []
+    total_faces = 0
+    for (name, _, count), obj in zip(tiles, objs):
+        origin, faces = install_model(obj, os.path.join(land_dir, name), tex_dir, args.building_texture,
+                                      args.wall_shading, args.roof_min_up)
+        if origin is None or faces == 0:
+            shutil.rmtree(os.path.join(land_dir, name))
+            continue
+        total_faces += faces
+        entries.append((name, origin))
+
+    roof_faces = 0
+    if args.roof_style == "photo" and args.roof_texture > 0:
+        def roof(entry):
+            name, origin = entry
+            return texture_roofs(os.path.join(land_dir, name), origin, args.cache, name,
+                                 args.roof_texture, args.roof_min_up)
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            roof_faces = sum(pool.map(roof, entries))
+        print(f"[buildings] {roof_faces} roof faces textured from aerial photo")
+    materials = [sum(1 for line in open(os.path.join(land_dir, name, "model.obj.mtl")) if line.startswith("newmtl"))
+                 for name, _ in entries]
+    print(f"[buildings] {sum(t[2] for t in tiles)} buildings, {len(entries)} tiles, {total_faces} faces, "
+          f"{sum(materials)} materials (max {max(materials, default=0)} per tile), "
+          f"{len(os.listdir(tex_dir))} wall textures")
+    return [{"Type": name, "Lat": lat, "Long": lon, "HeightCorrection": 0.1, "Rotation": 180, "Morph": 1}
+            for name, (lat, lon) in entries]
+
+
+def load_port(bbox, cache):
+    lon0, lat0, lon1, lat1 = bbox
+    tag = f"port_{lon0}_{lat0}_{lon1}_{lat1}"
+    lines = bdtopo_features(lon0, lat0, lon1, lat1, cache, f"{tag}_lineaire", "BDTOPO_V3:construction_lineaire")
+    surfaces = bdtopo_features(lon0, lat0, lon1, lat1, cache, f"{tag}_surfacique", "BDTOPO_V3:construction_surfacique")
+    quays = []
+    for feat in lines:
+        if feat["properties"].get("nature") != "Quai":
+            continue
+        coords = [tuple(c) for c in feat["geometry"]["coordinates"]]
+        tops = [c[2] for c in coords if len(c) > 2 and c[2] > -100]
+        quays.append({"coords": coords, "tops": tops})
+    all_tops = [z for q in quays for z in q["tops"]]
+    top = float(np.median(all_tops)) if all_tops else 5.0
+    for q in quays:
+        fallback = float(np.median(q["tops"])) if q["tops"] else top
+        q["coords"] = [(c[0], c[1], c[2] if len(c) > 2 and c[2] > -100 else fallback) for c in q["coords"]]
+        a, b = q["coords"][0], q["coords"][-1]
+        q["closed"] = len(q["coords"]) > 3 and abs(a[0] - b[0]) < 1e-7 and abs(a[1] - b[1]) < 1e-7
+        del q["tops"]
+    locks = []
+    for feat in surfaces:
+        if feat["properties"].get("nature") == "Ecluse":
+            geom = feat["geometry"]
+            polys = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
+            for poly in polys:
+                locks.append({"type": "Polygon", "coordinates": [[c[:2] for c in ring] for ring in poly]})
+    query = (f"[out:json][timeout:120][bbox:{lat0},{lon0},{lat1},{lon1}];"
+             "(way[\"waterway\"=\"lock_gate\"];way[\"bridge\"=\"movable\"];"
+             "node[\"man_made\"=\"lighthouse\"];node[\"seamark:type\"~\"light_minor|light_major\"];);out tags geom;")
+    with open(fetch_overpass(query, os.path.join(cache, f"{tag}_osm.json"), b'"elements"')) as f:
+        elements = json.load(f)["elements"]
+    gates, bridges, lights = [], [], []
+    for e in elements:
+        t = e.get("tags", {})
+        if e["type"] == "way" and t.get("waterway") == "lock_gate":
+            gates.append([(p["lon"], p["lat"]) for p in e["geometry"]])
+        elif e["type"] == "way" and t.get("bridge") == "movable":
+            bridges.append((t.get("name", ""), [(p["lon"], p["lat"]) for p in e["geometry"]]))
+        elif e["type"] == "node" and t.get("seamark:light:colour") in ("red", "green"):
+            lights.append((e["lon"], e["lat"], t["seamark:light:colour"]))
+    print(f"[port] {len(quays)} quays ({sum(q['closed'] for q in quays)} solid), {len(locks)} locks, "
+          f"{len(gates)} gates, {len(bridges)} bridges, {len(lights)} lights, quay top {top:.1f} m")
+    return {"quays": quays, "locks": locks, "gates": gates, "bridges": bridges, "lights": lights, "top": top}
+
+
+class ObjBuilder:
+    def __init__(self, lat0, lon0):
+        self.lat0, self.lon0 = lat0, lon0
+        self.m_lat = 111319.49
+        self.m_lon = 111319.49 * math.cos(math.radians(lat0))
+        self.lines = []
+        self.nv = self.nvt = self.nvn = 0
+        self.groups = {}
+
+    def local(self, lon, lat, y):
+        return np.array([(lon - self.lon0) * self.m_lon, y, -(lat - self.lat0) * self.m_lat])
+
+    def polygon(self, pts, uvs, material):
+        pts = [np.asarray(p, dtype=float) for p in pts]
+        n = np.cross(pts[1] - pts[0], pts[2] - pts[0])
+        norm = np.linalg.norm(n)
+        if norm < 1e-9:
+            return
+        n = n / norm
+        for sign, order in ((1.0, range(len(pts))), (-1.0, range(len(pts) - 1, -1, -1))):
+            nn = n * sign
+            side = facing(nn) if abs(nn[1]) < 0.3 else None
+            idx = []
+            for k in order:
+                p, uv = pts[k], uvs[k]
+                self.lines.append(f"v {p[0]:.3f} {p[1]:.3f} {p[2]:.3f}\nvt {uv[0]:.4f} {uv[1]:.4f}\n")
+                self.nv += 1
+                self.nvt += 1
+                idx.append((self.nv, self.nvt))
+            self.lines.append(f"vn {nn[0]:.4f} {nn[1]:.4f} {nn[2]:.4f}\n")
+            self.nvn += 1
+            face = "f " + " ".join(f"{v}/{t}/{self.nvn}" for v, t in idx) + "\n"
+            self.groups.setdefault((material, side), []).append(face)
+
+    def wall(self, a, b, bottom, top_a, top_b, material, scale=3.0):
+        length = float(np.linalg.norm(np.array([b[0] - a[0], b[2] - a[2]])))
+        pts = [(a[0], bottom, a[2]), (b[0], bottom, b[2]), (b[0], top_b, b[2]), (a[0], top_a, a[2])]
+        uvs = [(0, bottom / scale), (length / scale, bottom / scale), (length / scale, top_b / scale),
+               (0, top_a / scale)]
+        self.polygon(pts, uvs, material)
+
+    def flat(self, pts, material, scale=4.0):
+        self.polygon(pts, [(p[0] / scale, p[2] / scale) for p in pts], material)
+
+    def box(self, a, b, width, bottom, top, material):
+        d = np.array([b[0] - a[0], 0.0, b[2] - a[2]])
+        length = np.linalg.norm(d)
+        if length < 1e-6:
+            return
+        side = np.array([-d[2], 0.0, d[0]]) / length * width / 2.0
+        corners = [a - side, b - side, b + side, a + side]
+        for k in range(4):
+            self.wall(corners[k], corners[(k + 1) % 4], bottom, top, top, material)
+        self.flat([(c[0], top, c[2]) for c in corners], material)
+        self.flat([(c[0], bottom, c[2]) for c in corners], material)
+
+    def cylinder(self, centre, radius, bottom, top, material, segments=16):
+        ring = [centre + np.array([radius * math.cos(2 * math.pi * k / segments), 0.0,
+                                   radius * math.sin(2 * math.pi * k / segments)]) for k in range(segments)]
+        for k in range(segments):
+            self.wall(ring[k], ring[(k + 1) % segments], bottom, top, top, material, scale=2.0)
+        self.flat([(c[0], top, c[2]) for c in ring], material)
+
+    def save(self, model_dir, tex_dir, tex_size, materials):
+        os.makedirs(model_dir, exist_ok=True)
+        with open(os.path.join(model_dir, "model.obj"), "w") as f:
+            f.write("mtllib model.obj.mtl\n")
+            f.writelines(self.lines)
+            for (material, side), faces in self.groups.items():
+                f.write(f"usemtl {material}_{'t' if side is None else side}\n")
+                f.writelines(faces)
+        with open(os.path.join(model_dir, "model.obj.mtl"), "w") as f:
+            for material, side in self.groups:
+                src, kd = materials[material]
+                tex = bake_texture(tex_dir, tex_size, src, kd, shade=1.0 if side is None else SHADE[side])
+                f.write(f"newmtl {material}_{'t' if side is None else side}\nKa 1.0 1.0 1.0\nKd 1.0 1.0 1.0\n"
+                        f"Ks 0.0 0.0 0.0\nmap_Ka ../osm_textures/{tex}\nmap_Kd ../osm_textures/{tex}\n\n")
+        with open(os.path.join(model_dir, "object.ini"), "w") as f:
+            f.write('FileName="model.obj"\nScaleFactor=1.0\n')
+        return sum(len(v) for v in self.groups.values())
+
+
+def dem_sampler(grid, cache, tag):
+    ds = gdal.Open(os.path.join(cache, f"{tag}_dem.tif"))
+    a = ds.ReadAsArray().astype(np.float64)
+    gt = ds.GetGeoTransform()
+
+    def sample(lon, lat):
+        c = int((lon - gt[0]) / gt[1])
+        r = int((lat - gt[3]) / gt[5])
+        if 0 <= r < a.shape[0] and 0 <= c < a.shape[1] and -50 < a[r, c] < 5000:
+            return a[r, c]
+        return -1e9
+    return sample
+
+
+def build_port_objects(out, port, args):
+    land_dir = os.path.join(out, "models", "LandObject")
+    tex_dir = os.path.join(land_dir, "osm_textures")
+    os.makedirs(tex_dir, exist_ok=True)
+    for d in os.listdir(land_dir):
+        if d.startswith("port_"):
+            shutil.rmtree(os.path.join(land_dir, d))
+    textures = os.path.join(args.osm2world, "textures", "cc0textures")
+    materials = {
+        "stone": (os.path.join(textures, "Bricks008", "Bricks008_Color.jpg"), (0.50, 0.48, 0.43)),
+        "deck": (os.path.join(textures, "Concrete034", "Concrete034_Color.jpg"), (0.40, 0.39, 0.37)),
+        "steel": (os.path.join(textures, "Metal002", "Metal002_Color.jpg"), (0.22, 0.22, 0.24)),
+        "blue": (os.path.join(textures, "Metal002", "Metal002_Color.jpg"), (0.12, 0.22, 0.45)),
+        "white": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.5, 0.5, 0.5)),
+        "red": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.45, 0.05, 0.05)),
+        "green": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.05, 0.32, 0.15)),
+    }
+    detail = Grid(*args.detail, args.detail_size)
+    dem = dem_sampler(detail, args.cache, "detail")
+    bottom = -args.fill_depth
+    top = port["top"]
+    entries = []
+    faces = 0
+
+    def finish(builder, name, radar):
+        nonlocal faces
+        n = builder.save(os.path.join(land_dir, name), tex_dir, args.building_texture, materials)
+        if not n:
+            shutil.rmtree(os.path.join(land_dir, name))
+        else:
+            faces += n
+            entries.append({"Type": name, "Lat": builder.lat0, "Long": builder.lon0, "HeightCorrection": 0,
+                            "Rotation": 180, "Absolute": 1, "Collision": 1, "Radar": 1 if radar else 0})
+
+    for i, quay in enumerate(port["quays"]):
+        coords = quay["coords"]
+        lat0 = float(np.mean([c[1] for c in coords]))
+        lon0 = float(np.mean([c[0] for c in coords]))
+        ob = ObjBuilder(lat0, lon0)
+        pts = [ob.local(lon, lat, 0.0) for lon, lat, _ in coords]
+        zs = [z for _, _, z in coords]
+        if quay["closed"]:
+            for k in range(len(pts) - 1):
+                ob.wall(pts[k], pts[k + 1], bottom, zs[k], zs[k + 1], "stone")
+            ring = ogr.Geometry(ogr.wkbLinearRing)
+            for p in pts:
+                ring.AddPoint_2D(p[0], p[2])
+            poly = ogr.Geometry(ogr.wkbPolygon)
+            poly.AddGeometry(ring)
+            cap = float(np.median(zs))
+            tris = poly.DelaunayTriangulation()
+            for t in range(tris.GetGeometryCount()):
+                tri = tris.GetGeometryRef(t)
+                if poly.Contains(tri.Centroid()):
+                    r = tri.GetGeometryRef(0)
+                    ob.flat([(r.GetX(k), cap, r.GetY(k)) for k in range(3)], "deck")
+        else:
+            land_side = []
+            for k in range(len(pts) - 1):
+                a, b = pts[k], pts[k + 1]
+                d = np.array([b[0] - a[0], b[2] - a[2]])
+                length = np.linalg.norm(d)
+                if length < 0.5:
+                    land_side.append(None)
+                    continue
+                normal = np.array([-d[1], d[0]]) / length
+                mid = (a + b) / 2.0
+                probe = []
+                for s in (1.0, -1.0):
+                    x, z = mid[0] + s * 6.0 * normal[0], mid[2] + s * 6.0 * normal[1]
+                    probe.append(dem(ob.lon0 + x / ob.m_lon, ob.lat0 - z / ob.m_lat))
+                if max(probe) < min(zs[k], zs[k + 1]) - 1.5 or abs(probe[0] - probe[1]) < 0.5:
+                    land_side.append(None)
+                    continue
+                s = 1.0 if probe[0] > probe[1] else -1.0
+                land_side.append(np.array([s * normal[0], 0.0, s * normal[1]]))
+            if any(side is not None for side in land_side):
+                for k in range(len(pts) - 1):
+                    a, b = pts[k], pts[k + 1]
+                    ob.wall(a, b, bottom, zs[k], zs[k + 1], "stone")
+                    if land_side[k] is None:
+                        continue
+                    off = land_side[k] * args.deck_width
+                    deck = (zs[k] + zs[k + 1]) / 2.0
+                    ob.flat([(a[0], deck, a[2]), (b[0], deck, b[2]), (b[0] + off[0], deck, b[2] + off[2]),
+                             (a[0] + off[0], deck, a[2] + off[2])], "deck")
+            else:
+                for k in range(len(pts) - 1):
+                    a, b = pts[k], pts[k + 1]
+                    deck = (zs[k] + zs[k + 1]) / 2.0
+                    ob.box(a, b, args.pier_width, deck - 0.6, deck, "deck")
+                    d = b - a
+                    length = float(np.linalg.norm(d))
+                    if length < 0.5:
+                        continue
+                    d = d / length
+                    count = max(1, int(length / 8.0))
+                    for j in range(count + 1):
+                        c = a + (b - a) * j / count
+                        ob.box(c - d * 0.3, c + d * 0.3, 0.6, bottom, deck - 0.6, "stone")
+        finish(ob, f"port_q{i}", True)
+
+    for i, gate in enumerate(port["gates"]):
+        ob = ObjBuilder(float(np.mean([p[1] for p in gate])), float(np.mean([p[0] for p in gate])))
+        pts = [ob.local(lon, lat, 0.0) for lon, lat in gate]
+        for k in range(len(pts) - 1):
+            ob.box(pts[k], pts[k + 1], 1.0, bottom, top - 0.3, "steel")
+        finish(ob, f"port_g{i}", True)
+
+    for i, (name, line) in enumerate(port["bridges"]):
+        ob = ObjBuilder(float(np.mean([p[1] for p in line])), float(np.mean([p[0] for p in line])))
+        a, b = ob.local(line[0][0], line[0][1], 0.0), ob.local(line[-1][0], line[-1][1], 0.0)
+        d = (b - a) / max(np.linalg.norm(b - a), 1e-6)
+        a, b = a - d * 3.0, b + d * 3.0
+        colour = "blue" if "sud" in name.lower() else "steel"
+        ob.box(a, b, 4.0, top, top + 0.8, colour)
+        side = np.array([-d[2], 0.0, d[0]]) * 1.85
+        ob.box(a + side, b + side, 0.3, top + 0.8, top + 2.6, colour)
+        ob.box(a - side, b - side, 0.3, top + 0.8, top + 2.6, colour)
+        finish(ob, f"port_b{i}", False)
+
+    for i, (lon, lat, colour) in enumerate(port["lights"]):
+        ob = ObjBuilder(lat, lon)
+        around = [dem(lon + dx / ob.m_lon, lat + dz / ob.m_lat) for dx in (-6, 0, 6) for dz in (-6, 0, 6)]
+        base = max([z for z in around if z > -1e8] + [top])
+        centre = ob.local(lon, lat, 0.0)
+        ob.cylinder(centre, 1.3, base, base + 8.0, "white")
+        ob.cylinder(centre, 1.0, base + 8.0, base + 9.5, colour)
+        finish(ob, f"port_l{i}", True)
+
+    print(f"[port] {len(entries)} objects, {faces} faces")
+    return entries
+
+
+def write_landobjects(out, entries):
+    lines = [f"Number={len(entries)}", ""]
+    for n, e in enumerate(entries, 1):
+        lines += [f"{k}({n})={v}" for k, v in e.items()] + [""]
+    with open(os.path.join(out, "landobject.ini"), "w") as f:
+        f.write("\n".join(lines))
+
+
+def main():
+    p = argparse.ArgumentParser(description="Build a Bridge Command world from IGN, BD TOPO and EMODnet data")
+    p.add_argument("--out", required=True)
+    p.add_argument("--outer", nargs=4, type=float, required=True, metavar=("LON0", "LAT0", "LON1", "LAT1"))
+    p.add_argument("--outer-size", type=int, default=1025)
+    p.add_argument("--outer-texture", type=int, default=2048)
+    p.add_argument("--detail", nargs=4, type=float, metavar=("LON0", "LAT0", "LON1", "LAT1"))
+    p.add_argument("--detail-size", type=int, default=2049)
+    p.add_argument("--detail-texture", type=int, default=4096)
+    p.add_argument("--bathy-offset", type=float, default=0.0)
+    p.add_argument("--fill-depth", type=float, default=10.0)
+    p.add_argument("--min-depth", type=float, default=0.0)
+    p.add_argument("--water-surface-max", type=float, default=3.0)
+    p.add_argument("--exceptions")
+    p.add_argument("--min-water-area", type=float, default=50000.0)
+    p.add_argument("--copy-from")
+    p.add_argument("--cache", default="world_cache")
+    p.add_argument("--buildings", action="store_true")
+    p.add_argument("--buildings-bbox", nargs=4, type=float, metavar=("LON0", "LAT0", "LON1", "LAT1"))
+    p.add_argument("--osm2world", default="OSM2World")
+    p.add_argument("--lod", type=int, default=2)
+    p.add_argument("--tile-size", type=float, default=2000.0)
+    p.add_argument("--building-texture", type=int, default=512)
+    p.add_argument("--jobs", type=int, default=4)
+    p.add_argument("--roof-texture", type=int, default=1024)
+    p.add_argument("--roof-min-up", type=float, default=0.3)
+    p.add_argument("--building-source", choices=("bdtopo", "osm"), default="bdtopo")
+    p.add_argument("--wall-shading", type=int, choices=(0, 1), default=0)
+    p.add_argument("--roof-style", choices=("material", "photo"), default="material")
+    p.add_argument("--port-bbox", nargs=4, type=float, metavar=("LON0", "LAT0", "LON1", "LAT1"))
+    p.add_argument("--wall-band", type=float, default=5.5)
+    p.add_argument("--deck-width", type=float, default=11.0)
+    p.add_argument("--pier-width", type=float, default=3.0)
+    args = p.parse_args()
+
+    os.makedirs(args.out, exist_ok=True)
+    os.makedirs(args.cache, exist_ok=True)
+
+    port = load_port(args.port_bbox, args.cache) if args.port_bbox else None
+    outer = Grid(*args.outer, args.outer_size)
+    h_outer = build_heights(outer, args.cache, "outer", args)
+    blocks = []
+    if args.detail:
+        detail = Grid(*args.detail, args.detail_size)
+        h_detail = build_heights(detail, args.cache, "detail", args, port)
+        h_outer = carve(h_outer, outer, h_detail, detail)
+        write_f32(h_detail, os.path.join(args.out, "detail.f32"))
+        texture(detail, args.detail_texture, args.cache, "detail", os.path.join(args.out, "detailTexture.jpg"),
+                h_detail)
+        blocks.append(ini_block(2, detail, h_detail, "detail.f32", "detailTexture.jpg"))
+    write_f32(h_outer, os.path.join(args.out, "height.f32"))
+    texture(outer, args.outer_texture, args.cache, "outer", os.path.join(args.out, "texture.jpg"), h_outer)
+    blocks.insert(0, ini_block(1, outer, h_outer, "height.f32", "texture.jpg"))
+
+    if args.copy_from:
+        names = ["buoy.ini", "light.ini", "map.png"]
+        if not (args.buildings or port):
+            names.append("landobject.ini")
+        for name in names:
+            src = os.path.join(args.copy_from, name)
+            if os.path.exists(src):
+                shutil.copyfile(src, os.path.join(args.out, name))
+        if not (args.buildings or port) and os.path.isdir(os.path.join(args.copy_from, "models")):
+            shutil.copytree(os.path.join(args.copy_from, "models"), os.path.join(args.out, "models"),
+                            dirs_exist_ok=True)
+
+    entries = []
+    if args.buildings:
+        bbox = args.buildings_bbox or args.detail or args.outer
+        entries += build_buildings(args.out, bbox, args)
+    if port:
+        entries += build_port_objects(args.out, port, args)
+    if args.buildings or port:
+        write_landobjects(args.out, entries)
+
+    header = f"Number={len(blocks)}\n"
+    if os.path.exists(os.path.join(args.out, "map.png")):
+        header += "MapImage=map.png\n"
+    with open(os.path.join(args.out, "terrain.ini"), "w") as f:
+        f.write(header + "\n" + "\n".join(blocks))
+    print("written", os.path.join(args.out, "terrain.ini"))
+
+
+if __name__ == "__main__":
+    main()

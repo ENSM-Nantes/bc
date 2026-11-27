@@ -1233,8 +1233,8 @@ namespace scene
 			f32 z2val=0.f;
 			for (s32 z=0; z<TerrainData.Size; ++z)
 			{
-				RenderBuffer->getVertexBuffer()[index].TCoords.X = 1.f-xval;
-				RenderBuffer->getVertexBuffer()[index].TCoords.Y = zval;
+				RenderBuffer->getVertexBuffer()[index].TCoords.X = xval;
+				RenderBuffer->getVertexBuffer()[index].TCoords.Y = resolution-zval;
 
 				if (RenderBuffer->getVertexType()==video::EVT_2TCOORDS)
 				{

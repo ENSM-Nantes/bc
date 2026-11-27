@@ -174,6 +174,15 @@ LandObject::LandObject(const std::string& name, const std::string& internalName,
 
 	  // Apply vertical correction
 	  v[vertexId].Pos.Y = newLocalCoord.Y;
+
+	  irr::core::vector3df worldNormal = v[vertexId].Normal;
+	  localToWorld.rotateVect(worldNormal);
+	  worldNormal.normalize();
+	  irr::f32 horizontal = sqrtf(worldNormal.X * worldNormal.X + worldNormal.Z * worldNormal.Z);
+	  irr::f32 azimuth = atan2f(worldNormal.X, worldNormal.Z) - irr::core::degToRad(200.0f);
+	  irr::f32 shade = 1.0f - horizontal * (0.16f - 0.16f * cosf(azimuth));
+	  irr::video::SColor colour = v[vertexId].Color;
+	  v[vertexId].Color.set(colour.getAlpha(), colour.getRed() * shade, colour.getGreen() * shade, colour.getBlue() * shade);
 	}
       }
       mb->recalculateBoundingBox();

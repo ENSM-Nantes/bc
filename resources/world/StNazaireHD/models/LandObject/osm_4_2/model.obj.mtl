@@ -1,0 +1,31 @@
+# This file was created by OSM2World 0.5.0-SNAPSHOT - https://osm2world.org
+
+
+newmtl T_cc0textures_Concrete034_Concrete034_Color_8c8c8c
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_8c8c8c.jpg
+map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_8c8c8c.jpg
+
+newmtl T_cc0textures_Plaster002_Plaster002_Color_dedcd6_windows
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_dedcd6_windows.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_dedcd6_windows.jpg
+
+newmtl T_cc0textures_Plaster002_Plaster002_Color_e8e0d0_windows
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e8e0d0_windows.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e8e0d0_windows.jpg
+
+newmtl T_cc0textures_Plaster002_Plaster002_Color_ece8e0_windows
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ece8e0_windows.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ece8e0_windows.jpg
+

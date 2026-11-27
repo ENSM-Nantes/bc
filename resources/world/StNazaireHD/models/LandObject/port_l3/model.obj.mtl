@@ -1,0 +1,70 @@
+newmtl white_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s90.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s90.jpg
+
+newmtl white_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s82.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s82.jpg
+
+newmtl white_0
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s68.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s68.jpg
+
+newmtl white_2
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color.jpg
+
+newmtl white_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color.jpg
+
+newmtl red_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e61a1a_s90.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e61a1a_s90.jpg
+
+newmtl red_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e61a1a_s82.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e61a1a_s82.jpg
+
+newmtl red_0
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e61a1a_s68.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e61a1a_s68.jpg
+
+newmtl red_2
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e61a1a.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e61a1a.jpg
+
+newmtl red_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e61a1a.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e61a1a.jpg
+

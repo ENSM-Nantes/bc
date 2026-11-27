@@ -1,0 +1,35 @@
+newmtl blue_2
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_3d70e6.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_3d70e6.jpg
+
+newmtl blue_0
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_3d70e6_s68.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_3d70e6_s68.jpg
+
+newmtl blue_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_3d70e6_s90.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_3d70e6_s90.jpg
+
+newmtl blue_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_3d70e6_s82.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_3d70e6_s82.jpg
+
+newmtl blue_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_3d70e6.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_3d70e6.jpg
+

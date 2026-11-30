@@ -22,18 +22,23 @@
 	"general" : 
 	{
 		"boatName" : "CopenhagenFerry",
+		"callSign" : "OXML2",
+		"credits" : "Creator : https://sketchfab.com/gmanisdabossatbeastmode. Licence : Creative Commons",
+		"desc" : "Use only to validate Yasukawa MMG model.\n\nReady to use.",
+		"dest" : "SOMEWHERE",
 		"imgName" : "CopenhagenFerry.jpg",
-		"type" : "Ferry",
-		"imo": 132656600,
-        "mmsi": 113054389,
-        "type": 65,
-        "typeStr": "Ferry",
-        "credits": "Creator : https://sketchfab.com/gmanisdabossatbeastmode. Licence : Creative Commons"
+		"imo" : 132656600,
+		"mmsi" : 113054389,
+		"type" : 66,
+		"typeStr" : "Ferry"
 	},
 	"geoParams" : 
 	{
 		"GM" : 0.89999997615814209,
 		"KM" : 11.159999847412109,
+		"airDraftCoefH" : 0.81999999284744263,
+		"airDraftCoefL" : 0.81999999284744263,
+		"airHeight" : 28.0,
 		"altGravityCenter" : -4.2600002288818359,
 		"blockCoef" : 0.52999997138977051,
 		"breadth" : 24.799999237060547,
@@ -41,10 +46,7 @@
 		"length" : 156.44999694824219,
 		"longGravityCenter" : 10.430000305175781,
 		"rho" : 1025.0,
-		"subwaterVolume" : 11707.7900390625,
-		"airHeight": 28.0,
-        "airDraftCoefH": 0.82,
-        "airDraftCoefL": 0.82
+		"subwaterVolume" : 11707.7900390625
 	},
 	"gps" : 
 	{
@@ -63,7 +65,7 @@
 		"kpR" : 0.053199999034404755,
 		"kpRRG" : -0.092799998819828033,
 		"kpRRR" : -0.013199999928474426,
-		"linearExtCoeff" : 0.2,
+		"linearExtCoeff" : 0.20000000298023224,
 		"npR" : -0.035535812377929688,
 		"npRRR" : -0.034996487200260162,
 		"npV" : -0.076701819896697998,
@@ -88,13 +90,75 @@
 		0,
 		0
 	],
+	"lights" : 
+	{
+		"list" : 
+		[
+			{
+				"blue" : 0.0,
+				"endAngle" : 0.0,
+				"green" : 0.0,
+				"range" : 0.0,
+				"red" : 0.0,
+				"startAngle" : 0.0,
+				"x" : 0.0,
+				"y" : 0.0,
+				"z" : 0.0
+			},
+			{
+				"blue" : 0.0,
+				"endAngle" : 0.0,
+				"green" : 0.0,
+				"range" : 0.0,
+				"red" : 0.0,
+				"startAngle" : 0.0,
+				"x" : 0.0,
+				"y" : 0.0,
+				"z" : 0.0
+			},
+			{
+				"blue" : 0.0,
+				"endAngle" : 0.0,
+				"green" : 0.0,
+				"range" : 0.0,
+				"red" : 0.0,
+				"startAngle" : 0.0,
+				"x" : 0.0,
+				"y" : 0.0,
+				"z" : 0.0
+			},
+			{
+				"blue" : 0.0,
+				"endAngle" : 0.0,
+				"green" : 0.0,
+				"range" : 0.0,
+				"red" : 0.0,
+				"startAngle" : 0.0,
+				"x" : 0.0,
+				"y" : 0.0,
+				"z" : 0.0
+			},
+			{
+				"blue" : 0.0,
+				"endAngle" : 0.0,
+				"green" : 0.0,
+				"range" : 0.0,
+				"red" : 0.0,
+				"startAngle" : 0.0,
+				"x" : 0.0,
+				"y" : 0.0,
+				"z" : 0.0
+			}
+		],
+		"numberOfLights" : 0
+	},
 	"mesh" : 
 	{
 		"angleCorrection" : 0,
 		"makeTransparent" : false,
 		"name" : "CopenhagenFerry.obj",
 		"numberOfViews" : 5,
-		"scaleFactor" : 0,
+		"scaleFactor" : 0.0,
 		"views" : 
 		[
 			[
@@ -132,8 +196,8 @@
 	},
 	"propeller" : 
 	{
-		"backwardEff" : 0.7,
-		"diameter" : 4.6,
+		"backwardEff" : 0.69999998807907104,
+		"diameter" : 4.5999999046325684,
 		"forwardRotDir" : "right",
 		"k0" : 0.29300001263618469,
 		"k1" : -0.27500000596046448,
@@ -211,32 +275,32 @@
 		"size" : "30x5",
 		"type" : "Rotor"
 	},
-	"thruster" : {
+	"thruster" : 
+	{
 		"bow" : false,
-		"stern" : false,
 		"brand" : "Thruster",
-		"type" : "type",
-		"power" : 0,
-		"rpmMax" : 0,
-		"fuelCons" : 0,
-		"propDiam" : 0,
-		"thrustFactor" : 0,
-		"nominalWake" : 0,
-		"k0" : 0,
-		"k1" : 0,
-		"k2" : 0,
 		"forwardRotDir" : "right",
-		"pos" : {
-			"bow" : {
-				"x" : 0,
-				"yPort" : 0,
-				"yStbd" : 0
+		"fuelCons" : 0.0,
+		"k0" : 0.29300001263618469,
+		"k1" : -0.27500000596046448,
+		"k2" : -0.13899999856948853,
+		"nominalWake" : 0.21499998867511749,
+		"pos" : 
+		{
+			"bow" : 
+			{
+				"x" : 0.0
 			},
-			"stern" : {
-				"x" : 0,
-				"yPort" : 0,
-				"yStbd" : 0
+			"stern" : 
+			{
+				"x" : 0.0
 			}
-		}
+		},
+		"power" : 0.0,
+		"propDiam" : 0.0,
+		"rpmMax" : 0.0,
+		"stern" : false,
+		"thrustFactor" : 0.27000001072883606,
+		"type" : "type"
 	}
 }

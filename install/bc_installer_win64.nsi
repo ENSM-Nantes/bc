@@ -1,11 +1,11 @@
 ;setup names
 !define PROGRAMNAME "Bridge Command SOMOS"
 !ifndef OUTPUTFILE
-!define OUTPUTFILE "Setup-BridgeCommand-SOMOS-3.4.exe"
+!define OUTPUTFILE "Setup-BridgeCommand-SOMOS-3.5.exe"
 !endif
-!define INSTALLLOCATION "Bridge Command SOMOS 3.4"
-!define SMFOLDER "Bridge Command SOMOS 3.4"
-!define REGKEY "BridgeCommandSOMOS3.4"
+!define INSTALLLOCATION "Bridge Command SOMOS 3.5"
+!define SMFOLDER "Bridge Command SOMOS 3.5"
+!define REGKEY "BridgeCommandSOMOS3.5"
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -23,7 +23,7 @@ Icon "..\resources\icon\Icon.ico"
 
 VIProductVersion "1.0.0.0"
 VIAddVersionKey "ProductName" "${PROGRAMNAME}"
-VIAddVersionKey "ProductVersion" "3.4"
+VIAddVersionKey "ProductVersion" "3.5"
 VIAddVersionKey "CompanyName" "ENSM-Nantes"
 VIAddVersionKey "FileDescription" "Install BC"
 VIAddVersionKey "LegalCopyright" "2026 ENSM Nantes"

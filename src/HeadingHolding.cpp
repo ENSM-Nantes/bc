@@ -51,7 +51,6 @@ void HeadingHolding::update(sTime& aTime)
     rampRate = (rampToGoal > 0) ? RAMP_SPEED : -RAMP_SPEED;
     mHdgGoalRamp = Angles::normaliseAngle(mHdgGoalRamp + rampRate * aTime.deltaTime);
   }
-
   float diffGoal = wrap180(mHdgGoalRamp - currentHeading);
   float rotDeg = mOwnShip->getRateOfTurn() * irr::core::RADTODEG;
 
@@ -64,6 +63,8 @@ void HeadingHolding::update(sTime& aTime)
   std::cout << "mHdgGoalRamp : " << mHdgGoalRamp << std::endl;
   std::cout << "wheelCmd : " << wheelCmd << std::endl;
 
+  //ajouter un limiteur -/+ 5° sur la commande de barre
+  
   
   mOwnShip->setWheel(wheelCmd);
 }

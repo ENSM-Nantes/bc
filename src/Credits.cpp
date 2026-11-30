@@ -8,7 +8,6 @@ static irr::core::stringw getSomosCredits(){
   creditsString.append(L"Main additions:\n");
   creditsString.append(L"> Wind propulsion: Rotors and suction sails\n");
   creditsString.append(L"> Ship dynamics: 4-DOF MathematicalModel for manoeuvring simulation including roll motion \n");
-  creditsString.append(L"> ShipPolar: Software to manage avalaible sails\n");
   creditsString.append(L"> ShipEditor: Software to edit all the boats\n");
   creditsString.append(L"> Usable with an OpenBridge conning\n");
   creditsString.append(L"> Update : UI, source code reorganization, network rework, full NMEA sentences, CAN, scripts automation\n\n");
@@ -16,8 +15,6 @@ static irr::core::stringw getSomosCredits(){
   creditsString.append(L"> Pedro Merino-Laso\n");
   creditsString.append(L"> Florent Richard\n\n");
   creditsString.append(L"Partners and funding:\n");
-  creditsString.append(L"> ENSTA Bretagne : https://www.ensta.fr\n");  
-  creditsString.append(L"> OpenBridge : https://www.openbridge.no\n");
   creditsString.append(L"> AID (Agence de l'innovation de défense) : https://www.defense.gouv.fr/aid\n\n");  
   creditsString.append(L"Thanks to :\n");
   creditsString.append(L"> Lamia Djafri to help us with the 4-DOF Mathematical Model\n\n");

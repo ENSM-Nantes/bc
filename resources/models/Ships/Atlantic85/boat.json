@@ -25,7 +25,8 @@
         "imo": 768543210,
         "mmsi": 103555589,
         "type": 0,
-        "typeStr": "SAR"
+        "typeStr": "SAR",
+        "credits": "No information from original repository  : https://github.com/bridgecommand/bc/tree/main/bin/Models/Ownship/Atlantic85"
     },
     "geoParams": {
         "GM": 0.30000001192092896,

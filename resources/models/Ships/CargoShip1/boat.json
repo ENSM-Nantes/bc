@@ -29,7 +29,8 @@
 		"imo" : 123456789,
 		"mmsi" : 123456789,
 		"type" : 70,
-		"typeStr" : "Cargo"
+		"typeStr" : "Cargo",
+		"credits" : "Creators : Ragnar den Besten and Alain Dechorgnat"
 	},
 	"geoParams" : 
 	{

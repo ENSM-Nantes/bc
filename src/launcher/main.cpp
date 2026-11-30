@@ -36,6 +36,13 @@
 //using namespace irr;
 
 const int FONT_SIZE_DEFAULT = 12;
+const int FONT_SIZE_CREDITS = 18;
+const int FONT_SIZE_MAX = 36;
+
+const irr::u32 LAUNCHER_WIDTH = 300;
+const irr::u32 LAUNCHER_HEIGHT = 680;
+const irr::u32 CREDITS_WIDTH = 1200;
+const irr::u32 CREDITS_HEIGHT = 900;
 
 //Global definition for ini logger
 namespace IniFile {
@@ -116,15 +123,25 @@ private:
   bool closed;
 };
 
+void resizeLauncher(irr::IrrlichtDevice* device, const irr::core::dimension2d<irr::u32>& size)
+{
+  irr::video::IVideoDriver* driver = device->getVideoDriver();
+  device->setWindowSize(size);
+  for (int i = 0; i < 50 && driver->getScreenSize() != size && device->run(); i++) {
+    device->sleep(10);
+  }
+}
+
 //Shows the credits in a scrollable modal popup over the launcher window
-void showCreditsPopup(irr::IrrlichtDevice* device, Lang& language)
+void showCreditsPopup(irr::IrrlichtDevice* device, Lang& language, irr::gui::IGUIFont* creditsFont)
 {
   irr::video::IVideoDriver* driver = device->getVideoDriver();
   irr::gui::IGUIEnvironment* gui = device->getGUIEnvironment();
 
-  irr::core::dimension2d<irr::u32> screenSize = driver->getScreenSize();
-  irr::s32 su = (irr::s32)screenSize.Width;
-  irr::s32 sh = (irr::s32)screenSize.Height;
+  irr::core::dimension2d<irr::u32> creditsSize(CREDITS_WIDTH, CREDITS_HEIGHT);
+  irr::core::dimension2d<irr::u32> desktopSize = device->getVideoModeList()->getDesktopResolution();
+  if (desktopSize.Width > 0 && creditsSize.Width > desktopSize.Width) {creditsSize.Width = desktopSize.Width;}
+  if (desktopSize.Height > 0 && creditsSize.Height > desktopSize.Height) {creditsSize.Height = desktopSize.Height;}
 
   //Hide the launcher's own buttons while the popup is open - the default skin draws
   //window/button faces with partial transparency, so anything left visible behind the
@@ -136,9 +153,13 @@ void showCreditsPopup(irr::IrrlichtDevice* device, Lang& language)
     child->setVisible(false);
   }
 
-  irr::s32 margin = su / 12;
-  if (margin < 6) {margin = 6;}
-  irr::s32 closeButtonHeight = 26;
+  resizeLauncher(device, creditsSize);
+  irr::core::dimension2d<irr::u32> screenSize = driver->getScreenSize();
+  irr::s32 su = (irr::s32)screenSize.Width;
+  irr::s32 sh = (irr::s32)screenSize.Height;
+
+  irr::s32 margin = 15;
+  irr::s32 closeButtonHeight = 34;
   irr::s32 closeButtonGap = 8;
 
   //The window stops short of the bottom margin, leaving room for the Close button to sit
@@ -152,7 +173,7 @@ void showCreditsPopup(irr::IrrlichtDevice* device, Lang& language)
   creditsWindow->setDraggable(false);
 
   irr::core::rect<irr::s32> clientRect = creditsWindow->getClientRect();
-  irr::s32 scrollBarWidth = 16;
+  irr::s32 scrollBarWidth = 22;
   irr::s32 pad = 6;
 
   irr::core::rect<irr::s32> visibleTextRect(
@@ -172,6 +193,9 @@ void showCreditsPopup(irr::IrrlichtDevice* device, Lang& language)
   );
 
   irr::gui::IGUIStaticText* creditsText = gui->addStaticText(getCredits().c_str(), fullTextRect, false, true, creditsWindow);
+  if (creditsFont != NULL) {
+    creditsText->setOverrideFont(creditsFont);
+  }
 
   irr::s32 visibleHeight = visibleTextRect.getHeight();
   irr::s32 maxScroll = creditsText->getTextHeight() - visibleHeight;
@@ -194,8 +218,8 @@ void showCreditsPopup(irr::IrrlichtDevice* device, Lang& language)
 
   irr::s32 centreX = su / 2;
   irr::core::rect<irr::s32> closeButtonRect(
-    centreX - 40, sh - margin - closeButtonHeight,
-    centreX + 40, sh - margin
+    centreX - 60, sh - margin - closeButtonHeight,
+    centreX + 60, sh - margin
   );
   irr::gui::IGUIButton* closeButton = gui->addButton(closeButtonRect, 0, CREDITS_CLOSE_BUTTON, language.translate("creditsClose").c_str());
 
@@ -218,6 +242,8 @@ void showCreditsPopup(irr::IrrlichtDevice* device, Lang& language)
   creditsWindow->remove();
   closeButton->remove();
 
+  resizeLauncher(device, irr::core::dimension2d<irr::u32>(LAUNCHER_WIDTH, LAUNCHER_HEIGHT));
+
   for (irr::gui::IGUIElement* el : hiddenElements) {
     el->setVisible(true);
   }
@@ -227,7 +253,7 @@ void showCreditsPopup(irr::IrrlichtDevice* device, Lang& language)
 class Receiver : public irr::IEventReceiver
 {
 public:
-  Receiver(irr::IrrlichtDevice* aDevice, Lang* aLanguage) : device(aDevice), language(aLanguage) { }
+  Receiver(irr::IrrlichtDevice* aDevice, Lang* aLanguage, irr::gui::IGUIFont* aCreditsFont) : device(aDevice), language(aLanguage), creditsFont(aCreditsFont) { }
 
   virtual bool OnEvent(const irr::SEvent& event)
   {
@@ -240,7 +266,7 @@ public:
 	}
 
 	if (id == CREDITS_BUTTON) {
-	  showCreditsPopup(device, *language);
+	  showCreditsPopup(device, *language, creditsFont);
 	}
 
 	if (id == BC_BUTTON) {
@@ -372,6 +398,7 @@ public:
 private:
   irr::IrrlichtDevice* device;
   Lang* language;
+  irr::gui::IGUIFont* creditsFont;
 };
 
 int main (int argc, char ** argv)
@@ -428,8 +455,8 @@ int main (int argc, char ** argv)
     fontScale = 1.0;
   }
 
-  irr::u32 graphicsWidth = 300;
-  irr::u32 graphicsHeight = 680;
+  irr::u32 graphicsWidth = LAUNCHER_WIDTH;
+  irr::u32 graphicsHeight = LAUNCHER_HEIGHT;
   irr::u32 graphicsDepth = 32;
   bool fullScreen = false;
 
@@ -475,6 +502,11 @@ int main (int argc, char ** argv)
   }
 
     
+  int creditsFontSize = (int)(FONT_SIZE_CREDITS * fontScale + 0.5);
+  if (creditsFontSize > FONT_SIZE_MAX) {creditsFontSize = FONT_SIZE_MAX;}
+  std::string creditsFontPath = "media/fonts/" + fontName + "/" + fontName + "-" + std::to_string(creditsFontSize) + ".xml";
+  irr::gui::IGUIFont *creditsFont = device->getGUIEnvironment()->getFont(creditsFontPath.c_str());
+
   //Add launcher buttons with layout in viewport due to scaling
 
   short bC = graphicsWidth / 20;       // padding ...
@@ -545,7 +577,7 @@ int main (int argc, char ** argv)
   device->getGUIEnvironment()->addStaticText(wVer.c_str(), irr::core::rect<irr::s32>(165+wVer.size(), y1, x2, y2), true);
   device->getGUIEnvironment()->setFocus(launchBC);
 
-  Receiver receiver(device, &language);
+  Receiver receiver(device, &language, creditsFont);
   device->setEventReceiver(&receiver);
 
 #ifdef _WIN32

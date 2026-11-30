@@ -25,7 +25,8 @@
         "mmsi": 123456789,
         "imo": 123456789,
         "callSign": "XXX",
-        "dest": "SOMEWHERE"
+        "dest": "SOMEWHERE",
+        "credits": "No information from original repository  : https://github.com/bridgecommand/bc/tree/main/bin/Models/Ownship/3111_Tug"
     },
     "geoParams": {
         "GM": 1.0,

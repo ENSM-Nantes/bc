@@ -25,7 +25,8 @@
         "imo": 321890543,
         "mmsi": 122444678,
         "type": 70,
-        "typeStr": "Cargo"
+        "typeStr": "Cargo",
+        "credits": "Creator : Ragnar den Besten"
     },
     "geoParams": {
         "GM": 1.5,

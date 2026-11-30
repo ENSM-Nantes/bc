@@ -29,7 +29,8 @@
 		"imo" : 123456789,
 		"mmsi" : 123456789,
 		"type" : 76,
-		"typeStr" : "Container"
+		"typeStr" : "Container",
+		"credits" : "Creator : https://sketchfab.com/RM02. Licence : Creative Commons"
 	},
 	"geoParams" : 
 	{

@@ -25,7 +25,8 @@
         "mmsi": 232001540,
         "imo": 5386954,
         "callSign": "GRPM",
-        "dest": "SOMEWHERE"
+        "dest": "SOMEWHERE",
+        "credits": "Creator : Stephen Wilson"
     },
     "geoParams": {
         "GM": 1.0,

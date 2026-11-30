@@ -25,7 +25,8 @@
         "mmsi": 235114368,
         "imo": 4906551,
         "callSign": "2JAU7",
-        "dest": "SOMEWHERE"
+        "dest": "SOMEWHERE",
+        "credits": "No information from original repository  : https://github.com/bridgecommand/bc/tree/main/bin/Models/Othership/RV_Triton"
     },
     "geoParams": {
         "GM": 0.30000001192092896,

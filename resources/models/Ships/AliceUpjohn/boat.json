@@ -29,7 +29,8 @@
 		"imo" : 123456789,
 		"mmsi" : 123456789,
 		"type" : 0,
-		"typeStr" : "Other"
+		"typeStr" : "Other",
+		"credits" : "Creator : Juergen Klemp"
 	},
 	"geoParams" : 
 	{

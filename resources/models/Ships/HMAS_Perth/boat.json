@@ -25,7 +25,8 @@
         "mmsi": 503100000,
         "imo": 0,
         "callSign": "XXX",
-        "dest": "SOMEWHERE"
+        "dest": "SOMEWHERE",
+        "credits": "Creator : Jason Simpson"
     },
     "geoParams": {
         "GM": 0.30000001192092896,

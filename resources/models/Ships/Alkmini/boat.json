@@ -29,7 +29,8 @@
 		"imo" : 132654700,
 		"mmsi" : 110654389,
 		"type" : 65,
-		"typeStr" : "CruiseLiner"
+		"typeStr" : "CruiseLiner",
+		"credits" : "No information from original repository  : https://github.com/bridgecommand/bc/tree/main/bin/Models/Ownship/Alkmini"
 	},
 	"geoParams" : 
 	{

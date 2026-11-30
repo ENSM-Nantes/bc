@@ -25,7 +25,8 @@
         "mmsi": 354005000,
         "imo": 7402439,
         "callSign": "PHPO",
-        "dest": "SOMEWHERE"
+        "dest": "SOMEWHERE",
+        "credits": "No information from original repository  : https://github.com/bridgecommand/bc/tree/main/bin/Models/Othership/Smit_Rotterdam"
     },
     "geoParams": {
         "GM": 1.0,

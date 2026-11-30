@@ -25,7 +25,8 @@
         "mmsi": 123456789,
         "imo": 0,
         "callSign": "XXX",
-        "dest": "SOMEWHERE"
+        "dest": "SOMEWHERE",
+        "credits": "No information from original repository  : https://github.com/bridgecommand/bc/tree/main/bin/Models/Othership/VIC56"
     },
     "geoParams": {
         "GM": 1.0,

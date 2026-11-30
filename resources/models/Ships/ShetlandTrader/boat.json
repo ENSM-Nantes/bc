@@ -25,7 +25,8 @@
         "mmsi": 314257000,
         "imo": 9030486,
         "callSign": "8PUM",
-        "dest": "SOMEWHERE"
+        "dest": "SOMEWHERE",
+        "credits": "No information from original repository  : https://github.com/bridgecommand/bc/tree/main/bin/Models/Othership/ShetlandTrader"
     },
     "geoParams": {
         "GM": 1.5,

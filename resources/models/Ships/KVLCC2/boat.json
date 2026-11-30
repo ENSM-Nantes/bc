@@ -25,7 +25,8 @@
         "mmsi": 123456789,
         "imo": 123456789,
         "callSign": "XXX",
-        "dest": "SOMEWHERE"
+        "dest": "SOMEWHERE",
+        "credits": "Creator : Ecole Nationale Supérieur Maritime"
     },
     "geoParams": {
         "GM": 5.710000038146973,

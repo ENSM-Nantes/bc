@@ -179,9 +179,8 @@ typedef struct{
 }sRotorCtrl;
 
 typedef struct{
-  bool suctionOn;
-  float bodyAngle;
-  float flapAngle;
+  char param;
+  float value;
 }sSuctionCtrl;
 
 typedef struct{

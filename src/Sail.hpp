@@ -20,6 +20,7 @@
 #define SUCTION_AOA_MAX (50.0f)          //Incidence where the force is lost
 #define SUCTION_DOWNWIND_DEG (150.0f)    //Downwind the sail only works as drag
 #define SUCTION_FLAP_PIVOT_Z (-1.5f)
+#define SUCTION_ANGLE_STEP (5.0f)
 
 class Sail
 {
@@ -42,12 +43,18 @@ class Sail
   void AddFlapMesh(irr::scene::ISceneManager *aSmgr, std::string aMeshFile);
   /*Rotor*/
   void SetOnOff(bool aOnOff);
+  void ToggleOnOff(void);
   void SetRotDirection(std::string aRotDirection);
   float GetRotSpeed(void);
   bool GetOnOff(void);
   int GetRotDirection(void);
+  void ReverseRotDirection(void);
   /*Suction sail*/
-  void SetSuction(bool aSuctionOn, float aBodyAngle, float aFlapAngle);
+  void SetSuctionOn(bool aSuctionOn);
+  void SetBodyAngle(float aBodyAngle);
+  void SetFlapAngle(float aFlapAngle);
+  void StepBodyAngle(float aStep);
+  void StepFlapAngle(float aStep);
   float GetSuctionEfficiency(double aAwaDeg);
   
   /*Polar file*/

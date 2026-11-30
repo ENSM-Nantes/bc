@@ -510,20 +510,17 @@ eCmdMsg Message::ParseSailManagement(std::string& aMsg, void** aCmdData)
   //Suction sail : SUS<0|1>, SUB<body angle deg>, SUF<flap angle deg>
   else if(aMsg.length() > 3 && aMsg.substr(0,2) == "SU")
     {
-      static sSuctionCtrl suctionCtrl = {false, 0, 0};
+      static sSuctionCtrl suctionCtrl = {'S', 0};
 
       try
 	{
 	  float value = std::stof(aMsg.substr(3));
 
-	  if(aMsg[2] == 'S')
-	    suctionCtrl.suctionOn = (value != 0);
-	  else if(aMsg[2] == 'B')
-	    suctionCtrl.bodyAngle = value;
-	  else if(aMsg[2] == 'F')
-	    suctionCtrl.flapAngle = value;
-	  else
+	  if(aMsg[2] != 'S' && aMsg[2] != 'B' && aMsg[2] != 'F')
 	    return E_CMD_MESSAGE_UNKNOWN;
+
+	  suctionCtrl.param = aMsg[2];
+	  suctionCtrl.value = value;
 	}
       catch(const std::exception&)
 	{

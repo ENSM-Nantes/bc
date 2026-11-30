@@ -191,6 +191,14 @@ void Sail::SetOnOff(bool aOnOff)
     }
 }
 
+void Sail::ToggleOnOff(void)
+{
+  if(GetType() == "Suction")
+    mSuctionOn = !mSuctionOn;
+  else
+    SetOnOff(!mOnOff);
+}
+
 void Sail::SetRotDirection(std::string aRotDirection)
 {
   if(!mWaitForStop && !mWaitForStart)
@@ -217,11 +225,37 @@ int Sail::GetRotDirection(void)
   return mRotDirection;
 }
 
-void Sail::SetSuction(bool aSuctionOn, float aBodyAngle, float aFlapAngle)
+void Sail::ReverseRotDirection(void)
+{
+  if(GetType() == "Rotor")
+    SetRotDirection(mRotDirection == 1 ? "left" : "right");
+}
+
+void Sail::SetSuctionOn(bool aSuctionOn)
 {
   mSuctionOn = aSuctionOn;
+}
+
+void Sail::SetBodyAngle(float aBodyAngle)
+{
   mBodyAngle = aBodyAngle;
+}
+
+void Sail::SetFlapAngle(float aFlapAngle)
+{
   mFlapAngle = aFlapAngle;
+}
+
+void Sail::StepBodyAngle(float aStep)
+{
+  if(GetType() == "Suction")
+    mBodyAngle = remainderf(mBodyAngle + aStep, 360.0f);
+}
+
+void Sail::StepFlapAngle(float aStep)
+{
+  if(GetType() == "Suction")
+    mFlapAngle = fmaxf(-SUCTION_FLAP_MAX, fminf(SUCTION_FLAP_MAX, mFlapAngle + aStep));
 }
 
 //aAwaDeg : apparent wind angle, negative to port. Same rule as ShipPolars

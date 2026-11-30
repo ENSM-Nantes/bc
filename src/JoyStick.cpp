@@ -206,7 +206,7 @@ void JoyStick::Process(void *aDevice, int aNumJoysticks, sJsConf& aJsConf, sJsMa
     SDL_Event event;
     SimulationModel* pModel = (SimulationModel*)aModel;
     GUIMain* pGuiMain = (GUIMain*)aGuiMain;
-    static unsigned char hornBtnState = 0, lookLeftBtnState = 0, lookRightBtnState = 0, lookUpBtnState = 0, lookDownBtnState = 0, sailOnOffState = 0;
+    static unsigned char hornBtnState = 0, lookLeftBtnState = 0, lookRightBtnState = 0, lookUpBtnState = 0, lookDownBtnState = 0;
     static float acc = 1;
 
 
@@ -351,16 +351,7 @@ void JoyStick::Process(void *aDevice, int aNumJoysticks, sJsConf& aJsConf, sJsMa
                                     }
                                     else if (BUTTON_START_SAIL == j)
                                     {
-                                        if (!sailOnOffState)
-                                        {
-                                            pModel->getOwnShip()->getSail().SetOnOff(true);
-                                            sailOnOffState = 1;
-                                        }
-                                        else 
-                                        {
-                                            pModel->getOwnShip()->getSail().SetOnOff(false);
-                                            sailOnOffState = 0;
-                                        }
+                                        pModel->getOwnShip()->getSail().ToggleOnOff();
                                     }
                                 }
                             }

@@ -1003,7 +1003,12 @@ void SimulationModel::updateFromNetwork(eCmdMsg aMsgType, void* aDataCmd)
 
 	if(mOwnShip->getSail().GetType() == "Suction" && mOwnShip->getSail().GetCount() > 0)
 	  {
-	    mOwnShip->getSail().SetSuction(dataSuction->suctionOn, dataSuction->bodyAngle, dataSuction->flapAngle);
+	    if(dataSuction->param == 'S')
+	      mOwnShip->getSail().SetSuctionOn(dataSuction->value != 0);
+	    else if(dataSuction->param == 'B')
+	      mOwnShip->getSail().SetBodyAngle(dataSuction->value);
+	    else if(dataSuction->param == 'F')
+	      mOwnShip->getSail().SetFlapAngle(dataSuction->value);
 	  }
 
 	break;

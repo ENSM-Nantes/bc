@@ -840,7 +840,8 @@ bool MyEventReceiver::OnEvent(const irr::SEvent &event)
         }
 
     } // GUI Event
-    static float acc = 1, sailOnOffState = 0;
+    static float acc = 1;
+    static bool sailKeyHeld = false, rotDirKeyHeld = false;
     // From keyboard
     if (event.EventType == irr::EET_KEY_INPUT_EVENT && event.KeyInput.PressedDown)
     {
@@ -971,18 +972,32 @@ bool MyEventReceiver::OnEvent(const irr::SEvent &event)
                     break;
 
                 case irr::KEY_KEY_W:
-                    if (!sailOnOffState)
-                    {
-                        model->getOwnShip()->getSail().SetOnOff(true);
-                        sailOnOffState = 1;
-                    }
-                    else
-                    {
-                        model->getOwnShip()->getSail().SetOnOff(false);
-                        sailOnOffState = 0;
-                    }
+                    if (!sailKeyHeld)
+                        model->getOwnShip()->getSail().ToggleOnOff();
+                    sailKeyHeld = true;
                     break;
 
+                case irr::KEY_KEY_G:
+                    if (!rotDirKeyHeld)
+                        model->getOwnShip()->getSail().ReverseRotDirection();
+                    rotDirKeyHeld = true;
+                    break;
+
+                case irr::KEY_KEY_Q:
+                    model->getOwnShip()->getSail().StepBodyAngle(-SUCTION_ANGLE_STEP);
+                    break;
+
+                case irr::KEY_KEY_E:
+                    model->getOwnShip()->getSail().StepBodyAngle(SUCTION_ANGLE_STEP);
+                    break;
+
+                case irr::KEY_KEY_R:
+                    model->getOwnShip()->getSail().StepFlapAngle(-SUCTION_ANGLE_STEP);
+                    break;
+
+                case irr::KEY_KEY_T:
+                    model->getOwnShip()->getSail().StepFlapAngle(SUCTION_ANGLE_STEP);
+                    break;
 
                 // Keyboard control of thrusters
                 case irr::KEY_KEY_U:
@@ -1101,6 +1116,14 @@ bool MyEventReceiver::OnEvent(const irr::SEvent &event)
         if (event.KeyInput.Key == irr::KEY_KEY_H)
         {
             model->getSound()->endHorn();
+        }
+        if (event.KeyInput.Key == irr::KEY_KEY_W)
+        {
+            sailKeyHeld = false;
+        }
+        if (event.KeyInput.Key == irr::KEY_KEY_G)
+        {
+            rotDirKeyHeld = false;
         }
     }    
 

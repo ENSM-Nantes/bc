@@ -1,3 +1,31 @@
+newmtl stone_wet_0
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_9ea380_s68.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_9ea380_s68.jpg
+
+newmtl stone_wet_2
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_9ea380.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_9ea380.jpg
+
+newmtl stone_damp_0
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_ccc7ad_s68.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_ccc7ad_s68.jpg
+
+newmtl stone_damp_2
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_ccc7ad.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_ccc7ad.jpg
+
 newmtl stone_0
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
@@ -11,6 +39,34 @@ Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
 map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db.jpg
 map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db.jpg
+
+newmtl stone_wet_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_9ea380_s82.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_9ea380_s82.jpg
+
+newmtl stone_wet_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_9ea380_s90.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_9ea380_s90.jpg
+
+newmtl stone_damp_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_ccc7ad_s82.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_ccc7ad_s82.jpg
+
+newmtl stone_damp_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_ccc7ad_s90.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_ccc7ad_s90.jpg
 
 newmtl stone_1
 Ka 1.0 1.0 1.0

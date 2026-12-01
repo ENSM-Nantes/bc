@@ -17,7 +17,7 @@ import zlib
 
 import numpy as np
 from osgeo import gdal, ogr, osr
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage
 
 gdal.UseExceptions()
@@ -36,6 +36,7 @@ OVERPASS = ("https://overpass-api.de/api/interpreter",
 BUILDING_KEYS = ("building", "building:part")
 ORIGIN_RE = re.compile(r"Coordinate origin \(0,0,0\): lat ([-\d.]+), lon ([-\d.]+)")
 LAYER_BUILDINGS = "BDTOPO_V3:batiment"
+LAYER_VEGETATION = "BDTOPO_V3:zone_de_vegetation"
 PALETTE = ("#ebe7df", "#dedcd6", "#e8e0cf")
 WALL_MATERIAL = {"1": "stone", "2": "stone", "3": "concrete", "4": "brick", "5": "plaster", "6": "wood"}
 ROOF_MATERIAL = {"1": "roof_tiles", "2": "slate", "3": "metal", "4": "concrete"}
@@ -44,6 +45,11 @@ BUILDING_TYPE = {"Commercial et services": "commercial", "Industriel": "industri
 WITH_LEVELS = ("Résidentiel", "Commercial et services", "Indifférencié")
 SHADE = (0.68, 0.82, 1.0, 0.9)
 TERRACOTTA = "#b5653f"
+TEXTURE_GAIN = {"RoofingTiles003": (2.0, 2.05, 2.2)}
+TIDE_DAMP = 0.8
+TREE_VARIANTS = (((92, 112, 58), "round"), ((74, 98, 52), "round"), ((108, 120, 70), "round"),
+                 ((58, 80, 52), "conifer"))
+CONIFER = 3
 SEABED_SHALLOW = np.array([176.0, 160.0, 118.0])
 SEABED_DEEP = np.array([38.0, 62.0, 72.0])
 
@@ -573,6 +579,9 @@ def bake_texture(tex_dir, tex_size, src, kd, overlay=None, shade=1.0):
     img.thumbnail((tex_size, tex_size))
     a = np.asarray(img).astype(np.float32)
     a[..., :3] *= factor
+    for key, gain in TEXTURE_GAIN.items():
+        if key in stem:
+            a[..., :3] = np.clip(a[..., :3] * np.array(gain), 0.0, 255.0)
     if overlay:
         o = np.asarray(Image.open(overlay).convert("RGBA").resize(img.size)).astype(np.float32)
         alpha = o[..., 3:4] / 255.0
@@ -830,6 +839,12 @@ def load_port(bbox, cache):
         a, b = q["coords"][0], q["coords"][-1]
         q["closed"] = len(q["coords"]) > 3 and abs(a[0] - b[0]) < 1e-7 and abs(a[1] - b[1]) < 1e-7
         del q["tops"]
+    chimneys = []
+    for feat in bdtopo_features(lon0, lat0, lon1, lat1, cache, f"{tag}_ponctuelle", "BDTOPO_V3:construction_ponctuelle"):
+        if feat["properties"].get("nature") == "Cheminée":
+            c = feat["geometry"]["coordinates"]
+            if len(c) > 2 and c[2] > -100:
+                chimneys.append(tuple(c[:3]))
     locks = []
     for feat in surfaces:
         if feat["properties"].get("nature") == "Ecluse":
@@ -852,13 +867,15 @@ def load_port(bbox, cache):
         elif e["type"] == "node" and t.get("seamark:light:colour") in ("red", "green"):
             lights.append((e["lon"], e["lat"], t["seamark:light:colour"]))
     print(f"[port] {len(quays)} quays ({sum(q['closed'] for q in quays)} solid), {len(locks)} locks, "
-          f"{len(gates)} gates, {len(bridges)} bridges, {len(lights)} lights, quay top {top:.1f} m")
-    return {"quays": quays, "locks": locks, "gates": gates, "bridges": bridges, "lights": lights, "top": top}
+          f"{len(gates)} gates, {len(bridges)} bridges, {len(lights)} lights, {len(chimneys)} chimneys, quay top {top:.1f} m")
+    return {"quays": quays, "locks": locks, "gates": gates, "bridges": bridges, "lights": lights,
+            "chimneys": chimneys, "top": top}
 
 
 class ObjBuilder:
-    def __init__(self, lat0, lon0):
+    def __init__(self, lat0, lon0, tide_line=None):
         self.lat0, self.lon0 = lat0, lon0
+        self.tide_line = tide_line
         self.m_lat = 111319.49
         self.m_lon = 111319.49 * math.cos(math.radians(lat0))
         self.lines = []
@@ -891,6 +908,11 @@ class ObjBuilder:
             self.groups.setdefault((material, side), []).append(face)
 
     def wall(self, a, b, bottom, top_a, top_b, material, scale=3.0):
+        if material == "stone" and self.tide_line is not None:
+            for limit, band in ((self.tide_line - TIDE_DAMP, "stone_wet"), (self.tide_line, "stone_damp")):
+                if bottom < limit < min(top_a, top_b):
+                    self.wall(a, b, bottom, limit, limit, band, scale)
+                    bottom = limit
         length = float(np.linalg.norm(np.array([b[0] - a[0], b[2] - a[2]])))
         pts = [(a[0], bottom, a[2]), (b[0], bottom, b[2]), (b[0], top_b, b[2]), (a[0], top_a, a[2])]
         uvs = [(0, bottom / scale), (length / scale, bottom / scale), (length / scale, top_b / scale),
@@ -918,6 +940,19 @@ class ObjBuilder:
         for k in range(segments):
             self.wall(ring[k], ring[(k + 1) % segments], bottom, top, top, material, scale=2.0)
         self.flat([(c[0], top, c[2]) for c in ring], material)
+
+    def cone(self, centre, radius_bottom, radius_top, bottom, top, material, segments=20):
+        def ring(radius, y):
+            return [centre + np.array([radius * math.cos(2 * math.pi * k / segments), y,
+                                       radius * math.sin(2 * math.pi * k / segments)]) for k in range(segments)]
+        low, high = ring(radius_bottom, bottom), ring(radius_top, top)
+        step = 2 * math.pi * radius_bottom / segments / 2.0
+        for k in range(segments):
+            j = (k + 1) % segments
+            self.polygon([low[k], low[j], high[j], high[k]],
+                         [(k * step, bottom / 2.0), ((k + 1) * step, bottom / 2.0),
+                          ((k + 1) * step, top / 2.0), (k * step, top / 2.0)], material)
+        self.flat(high, material)
 
     def save(self, model_dir, tex_dir, tex_size, materials):
         os.makedirs(model_dir, exist_ok=True)
@@ -962,6 +997,10 @@ def build_port_objects(out, port, args):
     textures = os.path.join(args.osm2world, "textures", "cc0textures")
     materials = {
         "stone": (os.path.join(textures, "Bricks008", "Bricks008_Color.jpg"), (0.50, 0.48, 0.43)),
+        "stone_damp": (os.path.join(textures, "Bricks008", "Bricks008_Color.jpg"), (0.40, 0.39, 0.34)),
+        "stone_wet": (os.path.join(textures, "Bricks008", "Bricks008_Color.jpg"), (0.31, 0.32, 0.25)),
+        "brick": (os.path.join(textures, "Bricks029", "Bricks029_Color.jpg"), (0.38, 0.28, 0.27)),
+        "brick_dark": (os.path.join(textures, "Bricks029", "Bricks029_Color.jpg"), (0.20, 0.14, 0.13)),
         "deck": (os.path.join(textures, "Concrete034", "Concrete034_Color.jpg"), (0.40, 0.39, 0.37)),
         "steel": (os.path.join(textures, "Metal002", "Metal002_Color.jpg"), (0.22, 0.22, 0.24)),
         "blue": (os.path.join(textures, "Metal002", "Metal002_Color.jpg"), (0.12, 0.22, 0.45)),
@@ -990,7 +1029,7 @@ def build_port_objects(out, port, args):
         coords = quay["coords"]
         lat0 = float(np.mean([c[1] for c in coords]))
         lon0 = float(np.mean([c[0] for c in coords]))
-        ob = ObjBuilder(lat0, lon0)
+        ob = ObjBuilder(lat0, lon0, args.tide_line)
         pts = [ob.local(lon, lat, 0.0) for lon, lat, _ in coords]
         zs = [z for _, _, z in coords]
         if quay["closed"]:
@@ -1082,7 +1121,181 @@ def build_port_objects(out, port, args):
         ob.cylinder(centre, 1.0, base + 8.0, base + 9.5, colour)
         finish(ob, f"port_l{i}", True)
 
+    for i, (lon, lat, summit) in enumerate(port["chimneys"]):
+        ob = ObjBuilder(lat, lon)
+        base = dem(lon, lat)
+        if base < -1e8 or summit - base < 5.0:
+            continue
+        height = summit - base
+        bottom_radius = max(1.0, height * 0.05)
+        centre = ob.local(lon, lat, 0.0)
+        ob.cone(centre, bottom_radius, bottom_radius * 0.7, base - 1.0, summit - 1.5, "brick")
+        ob.cone(centre, bottom_radius * 0.8, bottom_radius * 0.8, summit - 1.5, summit, "brick_dark")
+        finish(ob, f"port_c{i}", True)
+
     print(f"[port] {len(entries)} objects, {faces} faces")
+    return entries
+
+
+def tree_atlas(path, cell=256):
+    scale = 2
+    n = cell * scale
+    atlas = Image.new("RGBA", (n * len(TREE_VARIANTS), n), (0, 0, 0, 0))
+    rng = np.random.default_rng(7)
+    for v, (colour, shape) in enumerate(TREE_VARIANTS):
+        base = np.array(colour, dtype=float)
+        img = Image.new("RGBA", (n, n), tuple(int(c * 0.7) for c in colour) + (0,))
+        draw = ImageDraw.Draw(img)
+        draw.polygon([(n * 0.47, n), (n * 0.53, n), (n * 0.515, n * 0.45), (n * 0.485, n * 0.45)],
+                     fill=(82, 70, 58, 255))
+        if shape == "round":
+            lobes = [(0.5, 0.46, 0.29)]
+            for k in range(11):
+                a = 2 * math.pi * k / 11 + rng.uniform(-0.2, 0.2)
+                spread = rng.uniform(0.22, 0.29)
+                lobes.append((0.5 + spread * math.cos(a), 0.46 + spread * math.sin(a), rng.uniform(0.11, 0.17)))
+        else:
+            lobes = [(0.5 + rng.uniform(-0.02, 0.02), 0.10 + 0.07 * k, 0.05 + 0.024 * k) for k in range(10)]
+        leaves = []
+        for cx, cy, r in lobes:
+            for _ in range(int(9000 * r)):
+                a, d = rng.uniform(0, 2 * math.pi), r * math.sqrt(rng.uniform())
+                x, y = cx + d * math.cos(a), cy + d * math.sin(a) * (1.0 if shape == "round" else 0.6)
+                if 0.02 < x < 0.98 and 0.02 < y < 0.90:
+                    leaves.append((x, y, (cx - x + cy - y) / r))
+        order = rng.permutation(len(leaves))
+        for k in order:
+            x, y, lit = leaves[k]
+            light = 0.78 + 0.20 * lit - 0.30 * (y - 0.35) + rng.uniform(-0.14, 0.14)
+            c = np.clip(base * light, 0, 255).astype(int)
+            s = rng.uniform(0.006, 0.013) * n
+            draw.ellipse([x * n - s, y * n - s * 0.7, x * n + s, y * n + s * 0.7], fill=(*c.tolist(), 255))
+        atlas.paste(img, (n * v, 0))
+    a = np.asarray(atlas.resize((cell * len(TREE_VARIANTS), cell), Image.BOX)).copy()
+    for v, (colour, _) in enumerate(TREE_VARIANTS):
+        part = a[:, v * cell:(v + 1) * cell]
+        part[..., :3][part[..., 3] < 8] = [int(c * 0.7) for c in colour]
+    Image.fromarray(a).save(path)
+
+
+def build_trees(out, grid, h, args):
+    lon0, lat0, lon1, lat1 = args.detail
+    tag = f"{lon0}_{lat0}_{lon1}_{lat1}"
+    zones = {}
+    for feat in bdtopo_features(lon0, lat0, lon1, lat1, args.cache, f"vegetation_{tag}", LAYER_VEGETATION):
+        kind = feat["properties"].get("nature") or ""
+        group = ("conifer" if "conif" in kind else "hedge" if kind in ("Haie", "Verger")
+                 else "wood" if kind.startswith(("Bois", "For")) else None)
+        if group:
+            zones.setdefault(group, []).append(ogr.CreateGeometryFromJson(json.dumps(feat["geometry"])))
+    built = rasterize(grid, [ogr.CreateGeometryFromJson(json.dumps(f["geometry"])) for f in
+                             bdtopo_features(lon0, lat0, lon1, lat1, args.cache, f"bdtopo_buildings_{tag}")])
+    ground = h > 0.5
+    free = ground & ~built & (distance_m(grid, h <= 0) < args.tree_distance)
+    m_lat = 111319.49
+    m_lon = m_lat * math.cos(math.radians((lat0 + lat1) / 2.0))
+    cell_area = grid.dx * m_lon * grid.dy * m_lat
+    rng = np.random.default_rng(1)
+    trees = []
+
+    def cell_of(lon, lat):
+        c, r = round((lon - grid.lon0) / grid.dx), round((grid.lat1 - lat) / grid.dy)
+        return (r, c) if 0 <= r < grid.size and 0 <= c < grid.size else None
+
+    def ground_at(lon, lat):
+        x, y = (lon - grid.lon0) / grid.dx, (grid.lat1 - lat) / grid.dy
+        c, r = min(max(int(x), 0), grid.size - 2), min(max(int(y), 0), grid.size - 2)
+        corners = h[r:r + 2, c:c + 2]
+        if corners.min() <= 0.0:
+            return float(corners.max())
+        fx, fy = x - c, y - r
+        top = corners[0, 0] * (1 - fx) + corners[0, 1] * fx
+        low = corners[1, 0] * (1 - fx) + corners[1, 1] * fx
+        return float(top * (1 - fy) + low * fy)
+
+    for group, geoms in zones.items():
+        mask = rasterize(grid, geoms) & free
+        rows, cols = np.nonzero(mask & (rng.uniform(size=mask.shape) < args.tree_density * cell_area))
+        for r, c in zip(rows, cols):
+            lon = grid.lon0 + (c + rng.uniform(-0.5, 0.5)) * grid.dx
+            lat = grid.lat1 - (r + rng.uniform(-0.5, 0.5)) * grid.dy
+            variant = CONIFER if group == "conifer" else int(rng.integers(0, CONIFER))
+            trees.append((lon, lat, rng.uniform(4.0, 8.0) if group == "hedge" else rng.uniform(7.0, 13.0), variant))
+    query = (f"[out:json][timeout:120][bbox:{lat0},{lon0},{lat1},{lon1}];"
+             "(node[\"natural\"=\"tree\"];way[\"natural\"=\"tree_row\"];);out tags geom;")
+    with open(fetch_overpass(query, os.path.join(args.cache, f"trees_{tag}_osm.json"), b'"elements"')) as f:
+        elements = json.load(f)["elements"]
+    spots = []
+    for e in elements:
+        conifer = e.get("tags", {}).get("leaf_type") == "needleleaved"
+        if e["type"] == "node":
+            spots.append((e["lon"], e["lat"], conifer))
+            continue
+        pts = [(p["lon"], p["lat"]) for p in e["geometry"]]
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            count = max(1, round(math.hypot((bx - ax) * m_lon, (by - ay) * m_lat) / 8.0))
+            spots += [(ax + (bx - ax) * k / count, ay + (by - ay) * k / count, conifer) for k in range(count)]
+    for lon, lat, conifer in spots:
+        cell = cell_of(lon, lat)
+        if cell and ground[cell] and not built[cell]:
+            variant = CONIFER if conifer else int(rng.integers(0, CONIFER))
+            trees.append((lon, lat, rng.uniform(6.0, 11.0), variant))
+
+    land_dir = os.path.join(out, "models", "LandObject")
+    os.makedirs(land_dir, exist_ok=True)
+    for d in os.listdir(land_dir):
+        if d.startswith("veg_"):
+            shutil.rmtree(os.path.join(land_dir, d))
+    tex_dir = os.path.join(land_dir, "veg_textures")
+    os.makedirs(tex_dir)
+    tree_atlas(os.path.join(tex_dir, "trees.png"))
+    if args.tree_points:
+        with open(args.tree_points) as f:
+            for feat in json.load(f)["features"]:
+                lon, lat = feat["geometry"]["coordinates"][:2]
+                trees.append((lon, lat, float(feat["properties"]["height"]), int(feat["properties"].get("variant", 0))))
+    trees = [t for t in trees if lon0 < t[0] < lon1 and lat0 < t[1] < lat1]
+    tiles = {}
+    for t in trees:
+        key = (int((t[0] - lon0) * m_lon // args.tree_tile), int((t[1] - lat0) * m_lat // args.tree_tile))
+        tiles.setdefault(key, []).append(t)
+    entries = []
+    count = len(TREE_VARIANTS)
+    for (i, j), members in sorted(tiles.items()):
+        name = f"veg_{i}_{j}"
+        olon = lon0 + (i + 0.5) * args.tree_tile / m_lon
+        olat = lat0 + (j + 0.5) * args.tree_tile / m_lat
+        ob = ObjBuilder(olat, olon)
+        lines = ["mtllib model.obj.mtl\n"]
+        for v in range(count):
+            u0, u1 = (v + 0.01) / count, (v + 0.99) / count
+            lines.append(f"vt {u0:.4f} 0.002\nvt {u1:.4f} 0.002\nvt {u1:.4f} 0.998\nvt {u0:.4f} 0.998\n")
+        lines.append("vn 0 1 0\nusemtl TREES\n")
+        nv = 0
+        for lon, lat, height, variant in members:
+            p = ob.local(lon, lat, ground_at(lon, lat))
+            half = height * (0.28 if variant == CONIFER else 0.45)
+            turn = rng.uniform(0, math.pi)
+            for a in (turn, turn + math.pi / 2.0):
+                dx, dz = half * math.cos(a), half * math.sin(a)
+                low, high = p[1] - 0.3, p[1] + height
+                for x, y, z in ((p[0] - dx, low, p[2] - dz), (p[0] + dx, low, p[2] + dz),
+                                (p[0] + dx, high, p[2] + dz), (p[0] - dx, high, p[2] - dz)):
+                    lines.append(f"v {x:.2f} {y:.2f} {z:.2f}\n")
+                lines.append("f " + " ".join(f"{nv + k}/{variant * 4 + k}/1" for k in (1, 2, 3, 4)) + "\n")
+                nv += 4
+        model_dir = os.path.join(land_dir, name)
+        os.makedirs(model_dir)
+        with open(os.path.join(model_dir, "model.obj"), "w") as f:
+            f.writelines(lines)
+        with open(os.path.join(model_dir, "model.obj.mtl"), "w") as f:
+            f.write("newmtl TREES\nKa 1.0 1.0 1.0\nKd 1.0 1.0 1.0\nKs 0.0 0.0 0.0\n"
+                    "map_Ka ../veg_textures/trees.png\nmap_Kd ../veg_textures/trees.png\n")
+        with open(os.path.join(model_dir, "object.ini"), "w") as f:
+            f.write('FileName="model.obj"\nScaleFactor=1.0\nAlphaTest=1\n')
+        entries.append({"Type": name, "Lat": olat, "Long": olon, "HeightCorrection": 0, "Rotation": 180, "Absolute": 1})
+    print(f"[trees] {len(trees)} trees, {len(entries)} tiles, "
+          f"max {max((len(m) for m in tiles.values()), default=0)} per tile")
     return entries
 
 
@@ -1127,6 +1340,12 @@ def main():
     p.add_argument("--wall-band", type=float, default=5.5)
     p.add_argument("--deck-width", type=float, default=11.0)
     p.add_argument("--pier-width", type=float, default=3.0)
+    p.add_argument("--tide-line", type=float)
+    p.add_argument("--trees", action="store_true")
+    p.add_argument("--tree-distance", type=float, default=800.0)
+    p.add_argument("--tree-density", type=float, default=0.012)
+    p.add_argument("--tree-tile", type=float, default=1000.0)
+    p.add_argument("--tree-points")
     args = p.parse_args()
 
     os.makedirs(args.out, exist_ok=True)
@@ -1166,7 +1385,9 @@ def main():
         entries += build_buildings(args.out, bbox, args)
     if port:
         entries += build_port_objects(args.out, port, args)
-    if args.buildings or port:
+    if args.trees and args.detail:
+        entries += build_trees(args.out, detail, h_detail, args)
+    if entries:
         write_landobjects(args.out, entries)
 
     header = f"Number={len(blocks)}\n"

@@ -105,6 +105,11 @@ LandObject::LandObject(const std::string& name, const std::string& internalName,
     }
   }
 
+  if (IniFile::iniFileTou32(objectIniFilename, "AlphaTest") == 1) {
+    landObject->setMaterialType(irr::video::EMT_TRANSPARENT_ALPHA_CHANNEL_REF);
+    landObject->setMaterialFlag(irr::video::EMF_BACK_FACE_CULLING, false);
+  }
+
   landObject->setScale(irr::core::vector3df(objectScale,objectScale,objectScale));
   landObject->setRotation(irr::core::vector3df(0,rotation,0));
   landObject->setMaterialFlag(irr::video::EMF_FOG_ENABLE, true);

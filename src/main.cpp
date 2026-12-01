@@ -335,6 +335,7 @@ int main(int argc, char ** argv)
   if (waterSegments == 0) {
     waterSegments = 32;
   }
+  irr::u32 waterReflection = IniFile::iniFileTou32(iniFilename, "water_reflection", 1);
   irr::u32 numberOfContactPointsX = IniFile::iniFileTou32(iniFilename, "contact_points_X");
   if (numberOfContactPointsX == 0) {
     numberOfContactPointsX = 10;
@@ -712,6 +713,7 @@ int main(int argc, char ** argv)
   modelParameters.cameraMaxDistance = cameraMaxDistance;
   modelParameters.disableShaders = disableShaders; 
   modelParameters.waterSegments = waterSegments; 
+  modelParameters.waterReflection = waterReflection;
   modelParameters.numberOfContactPoints = numberOfContactPoints; 
   modelParameters.minContactPointSpacing = minContactPointSpacing; 
   modelParameters.contactStiffnessFactor = contactStiffnessFactor; 

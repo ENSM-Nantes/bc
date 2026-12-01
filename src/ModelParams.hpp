@@ -15,6 +15,7 @@ struct ModelParameters
   float cameraMaxDistance;
   unsigned int disableShaders;
   unsigned int waterSegments;
+  unsigned int waterReflection;
   irr::core::vector3di numberOfContactPoints;
   float minContactPointSpacing;
   float contactStiffnessFactor;

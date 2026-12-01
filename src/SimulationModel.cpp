@@ -155,8 +155,8 @@ SimulationModel::SimulationModel(irr::IrrlichtDevice* aDev, GUIMain* aGui, Sound
   mRain->load(mSmgr, mCamera->getSceneNode(), mDevice, mOwnShip->getPosition().X, mOwnShip->getPosition().Y, mOwnShip->getPosition().Z, mOwnShip->getLength(), mOwnShip->getBreadth());
 
   //add water
-  bool waterReflection = true;
-  if (mModelParameters.vrMode) waterReflection = false;
+  irr::u32 waterReflection = mModelParameters.waterReflection;
+  if (mModelParameters.vrMode) waterReflection = 0;
   
   mWater->load(mSmgr,mOwnShip->getSceneNode(),mWeather,mModelParameters.disableShaders,waterReflection,mModelParameters.waterSegments);
 

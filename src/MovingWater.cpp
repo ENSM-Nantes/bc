@@ -32,10 +32,10 @@ namespace scene
 {
 
 //! constructor
-MovingWaterSceneNode::MovingWaterSceneNode(ISceneNode* parent, ISceneManager* mgr, ISceneNode* ownShip, irr::s32 id, irr::u32 disableShaders, bool withReflection, irr::u32 segments,
+MovingWaterSceneNode::MovingWaterSceneNode(ISceneNode* parent, ISceneManager* mgr, ISceneNode* ownShip, irr::s32 id, irr::u32 disableShaders, irr::u32 reflectionInterval, irr::u32 segments,
 		const irr::core::vector3df& position, const irr::core::vector3df& rotation)
 	//: IMeshSceneNode(mesh, parent, mgr, id, position, rotation, scale),
-	: IMeshSceneNode(parent, mgr, id, position, rotation, irr::core::vector3df(1.0f,1.0f,1.0f)), lightLevel(0.7), seaState(0.5), disableShaders(disableShaders), withReflection(withReflection), segments(segments)
+	: IMeshSceneNode(parent, mgr, id, position, rotation, irr::core::vector3df(1.0f,1.0f,1.0f)), lightLevel(0.7), seaState(0.5), disableShaders(disableShaders), withReflection(reflectionInterval > 0), reflectionInterval(reflectionInterval), reflectionFrame(0), segments(segments)
 {
 	#ifdef _DEBUG
 	setDebugName("MovingWaterSceneNode");
@@ -376,7 +376,7 @@ void MovingWaterSceneNode::OnAnimate(irr::u32 timeMs)
 	if (IsVisible && !disableShaders)
 	{
 		
-		if (withReflection) {
+		if (withReflection && (reflectionFrame++ % reflectionInterval) == 0) {
             //fixes glitches with incomplete refraction
             const irr::f32 CLIP_PLANE_OFFSET_Y = 0.0f;
 

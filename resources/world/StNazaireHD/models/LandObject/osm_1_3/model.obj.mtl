@@ -1,34 +1,6 @@
 # This file was created by OSM2World 0.5.0-SNAPSHOT - https://osm2world.org
 
 
-newmtl T_cc0textures_Bricks008_Bricks008_Color
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color.jpg
-map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color.jpg
-
-newmtl T_cc0textures_Bricks008_Bricks008_Color_windows
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_windows.jpg
-map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_windows.jpg
-
-newmtl T_cc0textures_Bricks029_Bricks029_Color
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Bricks029_Bricks029_Color.jpg
-map_Kd ../osm_textures/cc0textures_Bricks029_Bricks029_Color.jpg
-
-newmtl T_cc0textures_Bricks029_Bricks029_Color_windows
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Bricks029_Bricks029_Color_windows.jpg
-map_Kd ../osm_textures/cc0textures_Bricks029_Bricks029_Color_windows.jpg
-
 newmtl T_cc0textures_Concrete034_Concrete034_Color_8c8c8c
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
@@ -36,122 +8,10 @@ Ks 0.0 0.0 0.0
 map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_8c8c8c.jpg
 map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_8c8c8c.jpg
 
-newmtl T_cc0textures_Concrete034_Concrete034_Color_dedcd6
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_dedcd6.jpg
-map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_dedcd6.jpg
-
-newmtl T_cc0textures_Concrete034_Concrete034_Color_dedcd6_windows
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_dedcd6_windows.jpg
-map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_dedcd6_windows.jpg
-
-newmtl T_cc0textures_Concrete034_Concrete034_Color_e8e0d0
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_e8e0d0.jpg
-map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_e8e0d0.jpg
-
-newmtl T_cc0textures_Concrete034_Concrete034_Color_e8e0d0_windows
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_e8e0d0_windows.jpg
-map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_e8e0d0_windows.jpg
-
-newmtl T_cc0textures_Concrete034_Concrete034_Color_ece8e0
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_ece8e0.jpg
-map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_ece8e0.jpg
-
-newmtl T_cc0textures_Concrete034_Concrete034_Color_ece8e0_windows
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_ece8e0_windows.jpg
-map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_ece8e0_windows.jpg
-
-newmtl T_cc0textures_Metal002_Metal002_Color
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color.jpg
-map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color.jpg
-
-newmtl T_cc0textures_Plaster002_Plaster002_Color_dedcd6
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_dedcd6.jpg
-map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_dedcd6.jpg
-
-newmtl T_cc0textures_Plaster002_Plaster002_Color_dedcd6_windows
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_dedcd6_windows.jpg
-map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_dedcd6_windows.jpg
-
-newmtl T_cc0textures_Plaster002_Plaster002_Color_e8e0d0
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e8e0d0.jpg
-map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e8e0d0.jpg
-
 newmtl T_cc0textures_Plaster002_Plaster002_Color_e8e0d0_windows
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
 map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e8e0d0_windows.jpg
 map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_e8e0d0_windows.jpg
-
-newmtl T_cc0textures_Plaster002_Plaster002_Color_ece8e0
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ece8e0.jpg
-map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ece8e0.jpg
-
-newmtl T_cc0textures_Plaster002_Plaster002_Color_ece8e0_windows
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ece8e0_windows.jpg
-map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ece8e0_windows.jpg
-
-newmtl T_cc0textures_RoofingTiles003_RoofingTiles003_Color
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_RoofingTiles003_RoofingTiles003_Color.jpg
-map_Kd ../osm_textures/cc0textures_RoofingTiles003_RoofingTiles003_Color.jpg
-
-newmtl T_cc0textures_RoofingTiles010_RoofingTiles010_Color_b66640
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_RoofingTiles010_RoofingTiles010_Color_b66640.jpg
-map_Kd ../osm_textures/cc0textures_RoofingTiles010_RoofingTiles010_Color_b66640.jpg
-
-newmtl T_cc0textures_WoodSiding008_WoodSiding008_Color
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_WoodSiding008_WoodSiding008_Color.jpg
-map_Kd ../osm_textures/cc0textures_WoodSiding008_WoodSiding008_Color.jpg
-
-newmtl T_cc0textures_WoodSiding008_WoodSiding008_Color_windows
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_WoodSiding008_WoodSiding008_Color_windows.jpg
-map_Kd ../osm_textures/cc0textures_WoodSiding008_WoodSiding008_Color_windows.jpg
 

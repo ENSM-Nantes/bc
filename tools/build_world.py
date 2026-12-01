@@ -754,22 +754,50 @@ def texture_roofs(model_dir, origin, cache, name, size, min_up):
     return len(roofs)
 
 
-def build_buildings(out, bbox, args):
+def navigable_distance(grid, h):
+    labels, count = ndimage.label(h <= 0)
+    if not count:
+        return np.full(h.shape, np.inf)
+    sizes = np.bincount(labels.ravel())
+    sizes[0] = 0
+    return distance_m(grid, labels == sizes.argmax())
+
+
+def near_water(features, grid, h, args):
+    distance = navigable_distance(grid, h)
+    kept = []
+    for feat in features:
+        c = ogr.CreateGeometryFromJson(json.dumps(feat["geometry"])).Centroid()
+        col, row = round((c.GetX() - grid.lon0) / grid.dx), round((grid.lat1 - c.GetY()) / grid.dy)
+        inside = 0 <= row < grid.size and 0 <= col < grid.size
+        tall = (feat["properties"].get("hauteur") or 0.0) >= args.building_keep_height
+        if not inside or tall or distance[row, col] <= args.building_distance:
+            kept.append(feat)
+    print(f"[buildings] {len(kept)} of {len(features)} kept: within {args.building_distance:.0f} m of navigable water "
+          f"or at least {args.building_keep_height:.0f} m high")
+    return kept
+
+
+def build_buildings(out, bbox, args, grid=None, h=None):
     lon0, lat0, lon1, lat1 = bbox
     print(f"[buildings] {args.building_source} {lon0},{lat0} -> {lon1},{lat1}, "
           f"tiles {args.tile_size:.0f} m, lod {args.lod}")
     tag = f"buildings_{lon0}_{lat0}_{lon1}_{lat1}"
     if args.building_source == "bdtopo":
-        osm_path = os.path.join(args.cache, f"bdtopo_{tag}.osm")
-        if not os.path.exists(osm_path):
-            bdtopo_osm(bdtopo_features(lon0, lat0, lon1, lat1, args.cache, f"bdtopo_{tag}"), osm_path)
+        limited = args.building_distance is not None and grid is not None
+        limit = f"_d{args.building_distance:.0f}_h{args.building_keep_height:.0f}" if limited else ""
+        osm_path = os.path.join(args.cache, f"bdtopo_{tag}{limit}.osm")
+        if limited or not os.path.exists(osm_path):
+            features = bdtopo_features(lon0, lat0, lon1, lat1, args.cache, f"bdtopo_{tag}")
+            bdtopo_osm(near_water(features, grid, h, args) if limited else features, osm_path)
     else:
+        limit = ""
         query = (f"[out:xml][timeout:300][bbox:{lat0},{lon0},{lat1},{lon1}];"
                  "(way[\"building\"];way[\"building:part\"];relation[\"building\"];relation[\"building:part\"];);"
                  "(._;>;);out body;")
         osm_path = fetch_overpass(query, os.path.join(args.cache, tag + ".osm"))
     tiles = building_tiles(osm_path, lon0, lat0, lon1, lat1, args.tile_size)
-    work = os.path.join(args.cache, f"{tag}_{args.building_source}_{args.tile_size:.0f}m_lod{args.lod}")
+    work = os.path.join(args.cache, f"{tag}_{args.building_source}_{args.tile_size:.0f}m_lod{args.lod}{limit}")
     os.makedirs(work, exist_ok=True)
     for name, tree, _ in tiles:
         ET.ElementTree(tree).write(os.path.join(work, name + ".osm"), encoding="utf-8", xml_declaration=True)
@@ -1191,7 +1219,8 @@ def build_trees(out, grid, h, args):
     built = rasterize(grid, [ogr.CreateGeometryFromJson(json.dumps(f["geometry"])) for f in
                              bdtopo_features(lon0, lat0, lon1, lat1, args.cache, f"bdtopo_buildings_{tag}")])
     ground = h > 0.5
-    free = ground & ~built & (distance_m(grid, h <= 0) < args.tree_distance)
+    near = navigable_distance(grid, h) < args.tree_distance
+    free = ground & ~built & near
     m_lat = 111319.49
     m_lon = m_lat * math.cos(math.radians((lat0 + lat1) / 2.0))
     cell_area = grid.dx * m_lon * grid.dy * m_lat
@@ -1237,7 +1266,7 @@ def build_trees(out, grid, h, args):
             spots += [(ax + (bx - ax) * k / count, ay + (by - ay) * k / count, conifer) for k in range(count)]
     for lon, lat, conifer in spots:
         cell = cell_of(lon, lat)
-        if cell and ground[cell] and not built[cell]:
+        if cell and ground[cell] and near[cell] and not built[cell]:
             variant = CONIFER if conifer else int(rng.integers(0, CONIFER))
             trees.append((lon, lat, rng.uniform(6.0, 11.0), variant))
 
@@ -1329,6 +1358,8 @@ def main():
     p.add_argument("--osm2world", default="OSM2World")
     p.add_argument("--lod", type=int, default=2)
     p.add_argument("--tile-size", type=float, default=2000.0)
+    p.add_argument("--building-distance", type=float)
+    p.add_argument("--building-keep-height", type=float, default=15.0)
     p.add_argument("--building-texture", type=int, default=512)
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--roof-texture", type=int, default=1024)
@@ -1342,7 +1373,7 @@ def main():
     p.add_argument("--pier-width", type=float, default=3.0)
     p.add_argument("--tide-line", type=float)
     p.add_argument("--trees", action="store_true")
-    p.add_argument("--tree-distance", type=float, default=800.0)
+    p.add_argument("--tree-distance", type=float, default=500.0)
     p.add_argument("--tree-density", type=float, default=0.012)
     p.add_argument("--tree-tile", type=float, default=1000.0)
     p.add_argument("--tree-points")
@@ -1382,7 +1413,7 @@ def main():
     entries = []
     if args.buildings:
         bbox = args.buildings_bbox or args.detail or args.outer
-        entries += build_buildings(args.out, bbox, args)
+        entries += build_buildings(args.out, bbox, args, detail if args.detail else None, h_detail if args.detail else None)
     if port:
         entries += build_port_objects(args.out, port, args)
     if args.trees and args.detail:

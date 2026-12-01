@@ -1,0 +1,8 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type": "Feature", "properties": {"height": 5.0, "variant": 1}, "geometry": {"type": "Point", "coordinates": [-2.202454, 47.271271]}},
+    {"type": "Feature", "properties": {"height": 8.5, "variant": 0}, "geometry": {"type": "Point", "coordinates": [-2.202306, 47.271744]}},
+    {"type": "Feature", "properties": {"height": 15.0, "variant": 1}, "geometry": {"type": "Point", "coordinates": [-2.202132, 47.272409]}}
+  ]
+}

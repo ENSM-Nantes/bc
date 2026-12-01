@@ -36,34 +36,6 @@ Ks 0.0 0.0 0.0
 map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_8c8c8c.jpg
 map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_8c8c8c.jpg
 
-newmtl T_cc0textures_Concrete034_Concrete034_Color_dedcd6
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_dedcd6.jpg
-map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_dedcd6.jpg
-
-newmtl T_cc0textures_Concrete034_Concrete034_Color_dedcd6_windows
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_dedcd6_windows.jpg
-map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_dedcd6_windows.jpg
-
-newmtl T_cc0textures_Concrete034_Concrete034_Color_e8e0d0
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_e8e0d0.jpg
-map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_e8e0d0.jpg
-
-newmtl T_cc0textures_Concrete034_Concrete034_Color_e8e0d0_windows
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_e8e0d0_windows.jpg
-map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_e8e0d0_windows.jpg
-
 newmtl T_cc0textures_Concrete034_Concrete034_Color_ece8e0
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
@@ -77,13 +49,6 @@ Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
 map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_ece8e0_windows.jpg
 map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_ece8e0_windows.jpg
-
-newmtl T_cc0textures_Metal002_Metal002_Color
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color.jpg
-map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color.jpg
 
 newmtl T_cc0textures_Plaster002_Plaster002_Color_dedcd6
 Ka 1.0 1.0 1.0

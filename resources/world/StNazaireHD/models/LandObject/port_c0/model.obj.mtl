@@ -1,0 +1,70 @@
+newmtl brick_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks029_Bricks029_Color_c28f8a_s90.jpg
+map_Kd ../osm_textures/cc0textures_Bricks029_Bricks029_Color_c28f8a_s90.jpg
+
+newmtl brick_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks029_Bricks029_Color_c28f8a_s82.jpg
+map_Kd ../osm_textures/cc0textures_Bricks029_Bricks029_Color_c28f8a_s82.jpg
+
+newmtl brick_0
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks029_Bricks029_Color_c28f8a_s68.jpg
+map_Kd ../osm_textures/cc0textures_Bricks029_Bricks029_Color_c28f8a_s68.jpg
+
+newmtl brick_2
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks029_Bricks029_Color_c28f8a.jpg
+map_Kd ../osm_textures/cc0textures_Bricks029_Bricks029_Color_c28f8a.jpg
+
+newmtl brick_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks029_Bricks029_Color_c28f8a.jpg
+map_Kd ../osm_textures/cc0textures_Bricks029_Bricks029_Color_c28f8a.jpg
+
+newmtl brick_dark_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks029_Bricks029_Color_664742_s90.jpg
+map_Kd ../osm_textures/cc0textures_Bricks029_Bricks029_Color_664742_s90.jpg
+
+newmtl brick_dark_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks029_Bricks029_Color_664742_s82.jpg
+map_Kd ../osm_textures/cc0textures_Bricks029_Bricks029_Color_664742_s82.jpg
+
+newmtl brick_dark_0
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks029_Bricks029_Color_664742_s68.jpg
+map_Kd ../osm_textures/cc0textures_Bricks029_Bricks029_Color_664742_s68.jpg
+
+newmtl brick_dark_2
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks029_Bricks029_Color_664742.jpg
+map_Kd ../osm_textures/cc0textures_Bricks029_Bricks029_Color_664742.jpg
+
+newmtl brick_dark_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Bricks029_Bricks029_Color_664742.jpg
+map_Kd ../osm_textures/cc0textures_Bricks029_Bricks029_Color_664742.jpg
+

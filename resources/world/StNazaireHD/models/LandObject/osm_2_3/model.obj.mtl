@@ -148,10 +148,3 @@ Ks 0.0 0.0 0.0
 map_Ka ../osm_textures/cc0textures_WoodSiding008_WoodSiding008_Color.jpg
 map_Kd ../osm_textures/cc0textures_WoodSiding008_WoodSiding008_Color.jpg
 
-newmtl T_cc0textures_WoodSiding008_WoodSiding008_Color_windows
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_WoodSiding008_WoodSiding008_Color_windows.jpg
-map_Kd ../osm_textures/cc0textures_WoodSiding008_WoodSiding008_Color_windows.jpg
-

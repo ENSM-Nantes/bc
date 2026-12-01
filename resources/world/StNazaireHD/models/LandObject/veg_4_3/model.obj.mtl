@@ -1,0 +1,6 @@
+newmtl TREES
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../veg_textures/trees.png
+map_Kd ../veg_textures/trees.png

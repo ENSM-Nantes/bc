@@ -190,6 +190,10 @@ LandObject::LandObject(const std::string& name, const std::string& internalName,
     mesh->setDirty();
   }
 
+  if (landObject->getMesh()) {
+    landObject->getMesh()->setHardwareMappingHint(irr::scene::EHM_STATIC);
+  }
+
   landObject->setName(internalName.c_str());
 
   //===========================================

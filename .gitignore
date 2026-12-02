@@ -6,7 +6,6 @@
 *.cscope_file_list
 *~
 .*
-*.obj
 *.tlog
 *.log
 *.pdb

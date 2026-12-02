@@ -224,6 +224,424 @@ def apply_port(grid, h, port, args):
     h[near | solid | locks] = -args.fill_depth
 
 
+def ear_clip(pts):
+    pts = [p for k, p in enumerate(pts) if math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]) > 1e-6]
+    if len(pts) < 3:
+        return []
+    area = sum(pts[k - 1][0] * pts[k][1] - pts[k][0] * pts[k - 1][1] for k in range(len(pts)))
+    if area < 0:
+        pts = pts[::-1]
+
+    def cross(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+    idx = list(range(len(pts)))
+    tris = []
+    while len(idx) > 3:
+        for i in range(len(idx)):
+            a, b, c = pts[idx[i - 1]], pts[idx[i]], pts[idx[(i + 1) % len(idx)]]
+            if cross(a, b, c) <= 1e-9:
+                continue
+            if any(cross(a, b, pts[j]) >= 0 and cross(b, c, pts[j]) >= 0 and cross(c, a, pts[j]) >= 0
+                   for j in idx if pts[j] not in (a, b, c)):
+                continue
+            tris.append((a, b, c))
+            idx.pop(i)
+            break
+        else:
+            break
+    if len(idx) == 3:
+        tris.append(tuple(pts[j] for j in idx))
+    return tris
+
+
+def polygons_of(geom):
+    if geom is None or geom.IsEmpty():
+        return []
+    name = geom.GetGeometryName()
+    if name == "POLYGON":
+        return [geom]
+    if name in ("MULTIPOLYGON", "GEOMETRYCOLLECTION"):
+        out = []
+        for k in range(geom.GetGeometryCount()):
+            out += polygons_of(geom.GetGeometryRef(k))
+        return out
+    return []
+
+
+class TownGround:
+    def __init__(self, port, args, step=1.0, blend=25.0):
+        self.lon0, self.lat0, self.lon1, self.lat1 = args.town_bbox or args.port_bbox
+        self.m_lat = 111320.0
+        self.m_lon = 111320.0 * math.cos(math.radians((self.lat0 + self.lat1) / 2.0))
+        self.width = (self.lon1 - self.lon0) * self.m_lon
+        self.height = (self.lat1 - self.lat0) * self.m_lat
+        self.blend = blend
+        tide = (args.tide_line or 2.0) + 0.2
+        nx, ny = int(self.width / step) + 1, int(self.height / step) + 1
+        tag = f"town_{self.lon0}_{self.lat0}_{self.lon1}_{self.lat1}"
+        path = fetch(wms_url(LAYER_DEM, self.lat0, self.lon0, self.lat1, self.lon1, nx, ny, "image/geotiff"),
+                     os.path.join(args.cache, f"{tag}_dem.tif"))
+        dem = gdal.Open(path).ReadAsArray().astype(np.float64)
+        dem[(dem < -50) | (dem > 5000)] = 0.0
+        self.dem = dem
+        self.smooth = ndimage.gaussian_filter(dem, 3.0 / step)
+        aoi = self.rect(0.0, 0.0, self.width, self.height)
+
+        water = [self.to_m(g) for g, _ in water_polygons(Grid(*args.detail, args.detail_size), args.cache, "detail",
+                                                          args.min_water_area)]
+        water += [self.to_m(ogr.CreateGeometryFromJson(json.dumps(g))) for g in port["locks"]]
+        if args.exceptions:
+            with open(args.exceptions) as f:
+                for feat in json.load(f)["features"]:
+                    if "depth" in (feat.get("properties") or {}):
+                        water.append(self.to_m(ogr.CreateGeometryFromJson(json.dumps(feat["geometry"]))))
+        water = self.union(water).Intersection(aoi.Buffer(50.0))
+
+        drv = gdal.GetDriverByName("MEM")
+        ds = drv.Create("", dem.shape[1], dem.shape[0], 1, gdal.GDT_Byte)
+        ds.SetGeoTransform((0.0, self.width / dem.shape[1], 0.0, self.height, 0.0, -self.height / dem.shape[0]))
+        mask = ndimage.binary_opening(dem > tide + 1.2, iterations=2)
+        ds.GetRasterBand(1).WriteArray(mask.astype(np.uint8))
+        src = ogr.GetDriverByName("Memory").CreateDataSource("")
+        layer = src.CreateLayer("land", None, ogr.wkbPolygon)
+        layer.CreateField(ogr.FieldDefn("v", ogr.OFTInteger))
+        gdal.Polygonize(ds.GetRasterBand(1), ds.GetRasterBand(1), layer, 0)
+        high_ground = self.union([f.GetGeometryRef().Clone() for f in layer if f.GetField("v") == 1]).Simplify(0.7)
+
+        highs, lows, solids = [], [], []
+        qx, qy, qz = [], [], []
+        for quay in port["quays"]:
+            pts = [self.xy(lon, lat) + (z,) for lon, lat, z in quay["coords"]]
+            for x, y, z in pts:
+                qx.append(x)
+                qy.append(y)
+                qz.append(z)
+            if quay["closed"]:
+                ring = ogr.Geometry(ogr.wkbLinearRing)
+                for x, y, _ in pts:
+                    ring.AddPoint_2D(x, y)
+                ring.CloseRings()
+                poly = ogr.Geometry(ogr.wkbPolygon)
+                poly.AddGeometry(ring)
+                solids.append(poly)
+            for (ax, ay, _), (bx, by, _) in zip(pts[:-1], pts[1:]):
+                length = math.hypot(bx - ax, by - ay)
+                if length < 0.5:
+                    continue
+                nx_, ny_ = -(by - ay) / length, (bx - ax) / length
+                mx, my = (ax + bx) / 2.0, (ay + by) / 2.0
+                low = []
+                for sgn in (1.0, -1.0):
+                    px, py = mx + sgn * 6.0 * nx_, my + sgn * 6.0 * ny_
+                    wet = water.Contains(ogr.CreateGeometryFromWkt(f"POINT({px} {py})"))
+                    low.append((wet, self.sample(self.dem, px, py)))
+                if low[0][0] != low[1][0]:
+                    sgn = 1.0 if low[0][0] else -1.0
+                elif abs(low[0][1] - low[1][1]) > 1.0:
+                    sgn = 1.0 if low[0][1] < low[1][1] else -1.0
+                else:
+                    continue
+                for strip, k in ((lows, sgn), (highs, -sgn)):
+                    ox, oy = k * 8.0 * nx_, k * 8.0 * ny_
+                    strip.append(self.poly([(ax, ay), (bx, by), (bx + ox, by + oy), (ax + ox, ay + oy)]))
+        self.qx, self.qy, self.qz = np.array(qx), np.array(qy), np.array(qz)
+        land = high_ground.Union(self.union(highs))
+        for cut in (self.union(lows), water, self.union(solids)):
+            if not cut.IsEmpty():
+                land = land.Difference(cut)
+        self.land = land.Intersection(aoi).Buffer(0)
+        self.water = water
+        print(f"[town] quay surface {self.land.GetArea():.0f} m2, {len(highs)} quay segments with a land side")
+
+    def xy(self, lon, lat):
+        return ((lon - self.lon0) * self.m_lon, (lat - self.lat0) * self.m_lat)
+
+    def ll(self, x, y):
+        return (self.lon0 + x / self.m_lon, self.lat0 + y / self.m_lat)
+
+    def rect(self, x0, y0, x1, y1):
+        return self.poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+
+    @staticmethod
+    def poly(pts):
+        ring = ogr.Geometry(ogr.wkbLinearRing)
+        for x, y in list(pts) + [pts[0]]:
+            ring.AddPoint_2D(float(x), float(y))
+        g = ogr.Geometry(ogr.wkbPolygon)
+        g.AddGeometry(ring)
+        return g
+
+    @staticmethod
+    def union(geoms):
+        multi = ogr.Geometry(ogr.wkbMultiPolygon)
+        for g in geoms:
+            for p in polygons_of(g.Buffer(0)):
+                multi.AddGeometry(p)
+        return multi.UnionCascaded() if multi.GetGeometryCount() else multi
+
+    def transform(self, geom, fn):
+        j = json.loads(geom.ExportToJson())
+
+        def tr(c):
+            if isinstance(c[0], (int, float)):
+                return list(fn(c[0], c[1]))
+            return [tr(x) for x in c]
+
+        j["coordinates"] = tr(j["coordinates"])
+        return ogr.CreateGeometryFromJson(json.dumps(j))
+
+    def to_m(self, geom):
+        return self.transform(geom, self.xy)
+
+    def to_ll(self, geom):
+        return self.transform(geom, self.ll)
+
+    def sample(self, a, x, y):
+        col = np.asarray(x, dtype=float) / self.width * a.shape[1] - 0.5
+        row = (self.height - np.asarray(y, dtype=float)) / self.height * a.shape[0] - 0.5
+        return ndimage.map_coordinates(a, [np.atleast_1d(row), np.atleast_1d(col)], order=1, mode="nearest") \
+            if np.ndim(x) else float(ndimage.map_coordinates(a, [[row], [col]], order=1, mode="nearest")[0])
+
+    def quay_level(self, x, y):
+        x, y = np.atleast_1d(x), np.atleast_1d(y)
+        d2 = (x[:, None] - self.qx[None, :]) ** 2 + (y[:, None] - self.qy[None, :]) ** 2
+        w = 1.0 / (d2 + 25.0) ** 2
+        return (w * self.qz[None, :]).sum(axis=1) / w.sum(axis=1)
+
+    def surface(self, x, y):
+        x, y = np.atleast_1d(np.asarray(x, dtype=float)), np.atleast_1d(np.asarray(y, dtype=float))
+        edge = np.minimum(np.minimum(x, self.width - x), np.minimum(y, self.height - y))
+        w = np.clip(edge / self.blend, 0.0, 1.0)
+        return w * self.quay_level(x, y) + (1.0 - w) * self.sample(self.smooth, x, y)
+
+    def lower(self, grid, h, args):
+        cover = rasterize(grid, [self.to_ll(self.land.Buffer(3.0))], all_touched=True)
+        lon0, lat0, lon1, lat1 = args.detail
+        aoi = self.to_ll(self.rect(0.0, 0.0, self.width, self.height))
+        features = bdtopo_features(lon0, lat0, lon1, lat1, args.cache, f"bdtopo_buildings_{lon0}_{lat0}_{lon1}_{lat1}")
+        kiosks = {f["properties"]["cleabs"] for f in kiosk_features(features, self)}
+        feet = [ogr.CreateGeometryFromJson(json.dumps(f["geometry"])) for f in features
+                if f["properties"].get("cleabs") not in kiosks]
+        feet = [g.Buffer(2.0 / self.m_lat) for g in feet if g.Intersects(aoi)]
+        wet = rasterize(grid, [self.to_ll(self.water)], all_touched=True)
+        dry = distance_m(grid, wet) >= 6.0
+        under_buildings = rasterize(grid, feet, all_touched=True) & cover & dry if feet else np.zeros_like(cover)
+        rows, cols = np.nonzero(under_buildings)
+        if len(rows):
+            x = (grid.lon0 + cols * grid.dx - self.lon0) * self.m_lon
+            y = (grid.lat1 - rows * grid.dy - self.lat0) * self.m_lat
+            h[rows, cols] = np.maximum(h[rows, cols], self.surface(x, y) - 0.4)
+        rows, cols = np.nonzero(cover & (h > 0))
+        lon = grid.lon0 + cols * grid.dx
+        lat = grid.lat1 - rows * grid.dy
+        x, y = (lon - self.lon0) * self.m_lon, (lat - self.lat0) * self.m_lat
+        top = self.surface(x, y)
+        cur = h[rows, cols]
+        under = cur < top + 1.5
+        h[rows[under], cols[under]] = np.minimum(cur[under], top[under] - 0.4)
+        print(f"[town] {int(under.sum())} terrain cells pushed under the quay surface")
+
+
+TOWN_ROAD_WIDTH = {"motorway": 10.0, "trunk": 9.0, "primary": 8.0, "secondary": 7.0, "tertiary": 6.5,
+                   "unclassified": 5.5, "residential": 5.5, "living_street": 5.0, "service": 4.0, "track": 3.0}
+TOWN_PATHS = {"pedestrian": 4.0, "footway": 2.0, "path": 1.5, "cycleway": 2.0, "steps": 2.0}
+TOWN_SIDEWALK = ("primary", "secondary", "tertiary", "unclassified", "residential", "living_street")
+
+
+def town_map(tg, args):
+    lon0, lat0, lon1, lat1 = args.port_bbox
+    query = (f"[out:json][timeout:120][bbox:{lat0},{lon0},{lat1},{lon1}];"
+             "(way[\"highway\"];way[\"amenity\"=\"parking\"];);out tags geom;")
+    with open(fetch_overpass(query, os.path.join(args.cache, f"roads_{lon0}_{lat0}_{lon1}_{lat1}.json"),
+                             b'"elements"')) as f:
+        elements = json.load(f)["elements"]
+    d0, d1, d2, d3 = args.detail
+    veg = [tg.to_m(ogr.CreateGeometryFromJson(json.dumps(f["geometry"]))) for f in
+           bdtopo_features(d0, d1, d2, d3, args.cache, f"vegetation_{d0}_{d1}_{d2}_{d3}", LAYER_VEGETATION)]
+    aoi = tg.rect(-50.0, -50.0, tg.width + 50.0, tg.height + 50.0)
+    layers = {"grass": [g for g in veg if g.Intersects(aoi)], "parking": [], "sidewalk": [], "path": [], "road": []}
+    for e in elements:
+        t = e.get("tags", {})
+        geom = e.get("geometry") or []
+        if e["type"] != "way" or len(geom) < 2 or t.get("tunnel", "no") != "no":
+            continue
+        pts = [tg.xy(p["lon"], p["lat"]) for p in geom]
+        if not any(-50 < x < tg.width + 50 and -50 < y < tg.height + 50 for x, y in pts):
+            continue
+        kind = "parking" if t.get("amenity") == "parking" else t.get("highway")
+        if kind == "parking" and len(pts) > 3:
+            layers["parking"].append(("poly", pts, 0.0))
+        elif kind in TOWN_ROAD_WIDTH:
+            try:
+                width = float(t.get("width", "").split()[0])
+            except (ValueError, IndexError):
+                width = TOWN_ROAD_WIDTH[kind]
+            if kind in TOWN_SIDEWALK and t.get("sidewalk", "both") not in ("no", "none", "separate"):
+                layers["sidewalk"].append(("line", pts, width + 3.6))
+            layers["road"].append(("line", pts, width))
+        elif kind in TOWN_PATHS:
+            layers["path"].append(("line", pts, TOWN_PATHS[kind]))
+    return layers
+
+
+def town_texture(path, tg, layers, x0, y0, x1, y1, size):
+    scale = size / (x1 - x0), size / (y1 - y0)
+
+    def px(x, y):
+        return ((x - x0) * scale[0], (y1 - y) * scale[1])
+
+    rng = np.random.default_rng(int(x0 * 7 + y0))
+    noise = ndimage.gaussian_filter(rng.standard_normal((size, size)), 3.0)
+    noise = noise / max(float(noise.std()), 1e-6) * 4.0 + rng.standard_normal((size, size)) * 3.0
+    colours = {"base": (152, 149, 143), "grass": (94, 112, 70), "parking": (112, 112, 114),
+               "sidewalk": (170, 166, 158), "path": (176, 170, 160), "road": (66, 66, 70)}
+    img = Image.new("RGB", (size, size), colours["base"])
+    draw = ImageDraw.Draw(img)
+    for poly in layers["grass"]:
+        for p in polygons_of(poly):
+            ring = p.GetGeometryRef(0)
+            draw.polygon([px(ring.GetX(k), ring.GetY(k)) for k in range(ring.GetPointCount())], fill=colours["grass"])
+    for name in ("parking", "sidewalk", "path", "road"):
+        for kind, pts, width in layers[name]:
+            xy = [px(x, y) for x, y in pts]
+            if kind == "poly":
+                draw.polygon(xy, fill=colours[name])
+            else:
+                w = max(1, int(round(width * scale[0])))
+                draw.line(xy, fill=colours[name], width=w, joint="curve")
+                r = w / 2.0
+                for cx, cy in (xy[0], xy[-1]):
+                    draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=colours[name])
+    a = np.asarray(img).astype(np.float32) + noise[..., None]
+    Image.fromarray(a.clip(0, 255).astype(np.uint8)).save(path, quality=92)
+    return path
+
+
+def build_kiosks(out, tg, args):
+    land_dir = os.path.join(out, "models", "LandObject")
+    tex_dir = os.path.join(land_dir, "osm_textures")
+    for d in os.listdir(land_dir):
+        if d.startswith("kiosk_"):
+            shutil.rmtree(os.path.join(land_dir, d))
+    textures = os.path.join(args.osm2world, "textures", "cc0textures")
+    materials = {
+        "render": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.56, 0.55, 0.53)),
+        "roof": (os.path.join(textures, "Concrete034", "Concrete034_Color.jpg"), (0.17, 0.17, 0.18)),
+        "glass": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.08, 0.09, 0.10)),
+    }
+    lon0, lat0, lon1, lat1 = args.detail
+    features = bdtopo_features(lon0, lat0, lon1, lat1, args.cache, f"bdtopo_buildings_{lon0}_{lat0}_{lon1}_{lat1}")
+    entries = []
+    for i, feat in enumerate(kiosk_features(features, tg)):
+        geom = feat["geometry"]
+        ring = geom["coordinates"][0] if geom["type"] == "Polygon" else geom["coordinates"][0][0]
+        ob = ObjBuilder(float(np.mean([c[1] for c in ring])), float(np.mean([c[0] for c in ring])))
+        xy = [tg.xy(c[0], c[1]) for c in ring]
+        ground = float(tg.surface([p[0] for p in xy], [p[1] for p in xy]).max())
+        height = max(2.4, feat["properties"].get("hauteur") or 2.7)
+        eave = ground + height
+        pts = [ob.local(c[0], c[1], 0.0) for c in ring]
+        if pts[0][0] != pts[-1][0] or pts[0][2] != pts[-1][2]:
+            pts.append(pts[0])
+        area = sum(pts[k][0] * pts[k + 1][2] - pts[k + 1][0] * pts[k][2] for k in range(len(pts) - 1))
+        sign = 1.0 if area > 0 else -1.0
+        for a, b in zip(pts[:-1], pts[1:]):
+            ob.wall(a, b, ground - 0.6, eave, eave, "render")
+            length = float(math.hypot(b[0] - a[0], b[2] - a[2]))
+            if length < 2.0:
+                continue
+            d = (b - a) / length
+            out_n = np.array([d[2], 0.0, -d[0]]) * sign * 0.05
+            count = max(1, int(length / 2.6))
+            for k in range(count):
+                c = a + d * length * (k + 0.5) / count + out_n
+                half = min(0.55, length / count * 0.35)
+                y0, y1 = ground + 0.9, min(eave - 0.4, ground + 2.1)
+                ob.polygon([c - d * half + np.array([0, y0, 0]), c + d * half + np.array([0, y0, 0]),
+                            c + d * half + np.array([0, y1, 0]), c - d * half + np.array([0, y1, 0])],
+                           [(0, 0), (1, 0), (1, 1), (0, 1)], "glass")
+        poly = ogr.Geometry(ogr.wkbPolygon)
+        r = ogr.Geometry(ogr.wkbLinearRing)
+        for p in pts:
+            r.AddPoint_2D(float(p[0]), float(p[2]))
+        poly.AddGeometry(r)
+        slab = poly.Buffer(0.3, 2)
+        top = polygons_of(slab)
+        for part in top:
+            outer = part.GetGeometryRef(0)
+            rim = [(outer.GetX(k), outer.GetY(k)) for k in range(outer.GetPointCount() - 1)]
+            for k in range(len(rim)):
+                (ax, az), (bx, bz) = rim[k], rim[(k + 1) % len(rim)]
+                ob.wall(np.array([ax, 0.0, az]), np.array([bx, 0.0, bz]), eave, eave + 0.35, eave + 0.35, "render")
+            for tri in ear_clip(rim):
+                ob.flat([(x, eave + 0.35, z) for x, z in tri], "roof")
+        name = f"kiosk_{i}"
+        if ob.save(os.path.join(land_dir, name), tex_dir, args.building_texture, materials):
+            entries.append({"Type": name, "Lat": ob.lat0, "Long": ob.lon0, "HeightCorrection": 0,
+                            "Rotation": 180, "Absolute": 1, "Collision": 1, "Radar": 1})
+    print(f"[town] {len(entries)} small quay buildings")
+    return entries
+
+
+def build_town_ground(out, tg, args, tile=250.0, cell=6.0, tex=1024):
+    land_dir = os.path.join(out, "models", "LandObject")
+    tex_dir = os.path.join(land_dir, "osm_textures")
+    for d in os.listdir(land_dir):
+        if d.startswith("town_"):
+            shutil.rmtree(os.path.join(land_dir, d))
+    for f in os.listdir(tex_dir):
+        if f.startswith("town_map_"):
+            os.remove(os.path.join(tex_dir, f))
+    entries, faces = [], 0
+    layers = town_map(tg, args)
+    for ty in range(int(math.ceil(tg.height / tile))):
+        for tx in range(int(math.ceil(tg.width / tile))):
+            x0, y0 = tx * tile, ty * tile
+            x1, y1 = min(x0 + tile, tg.width), min(y0 + tile, tg.height)
+            part = tg.land.Intersection(tg.rect(x0, y0, x1, y1))
+            if part is None or part.IsEmpty() or part.GetArea() < 1.0:
+                continue
+            lon_a, lat_a = tg.ll(x0, y0)
+            lon_b, lat_b = tg.ll(x1, y1)
+            image = town_texture(os.path.join(args.cache, f"town_map_{lon_a:.5f}_{lat_a:.5f}_{tex}.jpg"),
+                                 tg, layers, x0, y0, x1, y1, tex)
+            lon_c, lat_c = tg.ll((x0 + x1) / 2.0, (y0 + y1) / 2.0)
+            ob = ObjBuilder(lat_c, lon_c)
+            material = f"ground_{tx}_{ty}"
+            for gx in np.arange(x0, x1, cell):
+                for gy in np.arange(y0, y1, cell):
+                    piece = part.Intersection(tg.rect(gx, gy, min(gx + cell, x1), min(gy + cell, y1)))
+                    for poly in polygons_of(piece):
+                        ring = poly.GetGeometryRef(0)
+                        pts = [(ring.GetX(k), ring.GetY(k)) for k in range(ring.GetPointCount() - 1)]
+                        if poly.GetGeometryCount() > 1:
+                            tris = []
+                            dt = poly.DelaunayTriangulation()
+                            for t in range(dt.GetGeometryCount()):
+                                tri = dt.GetGeometryRef(t)
+                                if poly.Contains(tri.Centroid()):
+                                    r = tri.GetGeometryRef(0)
+                                    tris.append(tuple((r.GetX(k), r.GetY(k)) for k in range(3)))
+                        else:
+                            tris = ear_clip(pts)
+                        for tri in tris:
+                            zs = tg.surface([p[0] for p in tri], [p[1] for p in tri])
+                            verts = [ob.local(*tg.ll(p[0], p[1]), float(z)) for p, z in zip(tri, zs)]
+                            uvs = [((p[0] - x0) / (x1 - x0), (p[1] - y0) / (y1 - y0)) for p in tri]
+                            ob.polygon(verts, uvs, material)
+            name = f"town_{tx}_{ty}"
+            n = ob.save(os.path.join(land_dir, name), tex_dir, tex, {material: (image, (0.5, 0.5, 0.5))})
+            if not n:
+                shutil.rmtree(os.path.join(land_dir, name))
+                continue
+            faces += n
+            entries.append({"Type": name, "Lat": ob.lat0, "Long": ob.lon0, "HeightCorrection": 0,
+                            "Rotation": 180, "Absolute": 1})
+    print(f"[town] {len(entries)} quay surface tiles, {faces} faces")
+    return entries
+
+
 def build_heights(grid, cache, tag, args, port=None):
     print(f"[{tag}] {grid.size}x{grid.size}, "
           f"{grid.dx * 111320 * np.cos(np.radians(grid.lat0)):.1f} m x {grid.dy * 111320:.1f} m per cell")
@@ -259,6 +677,9 @@ def build_heights(grid, cache, tag, args, port=None):
                     h[mask] = float(props["height"])
     if port:
         apply_port(grid, h, port, args)
+        if args.town:
+            port["town"] = TownGround(port, args)
+            port["town"].lower(grid, h, args)
     h[np.abs(h) < 0.01] = np.where(h[np.abs(h) < 0.01] >= 0, 0.01, -0.01)
     print(f"[{tag}] land {100 * (h > 0).mean():.0f}%, masked water {100 * flooded.mean():.1f}%, "
           f"min {h.min():.1f} m, max {h.max():.1f} m")
@@ -779,7 +1200,24 @@ def near_water(features, grid, h, args):
     return kept
 
 
-def build_buildings(out, bbox, args, grid=None, h=None):
+def kiosk_features(features, town):
+    if town is None:
+        return []
+    out = []
+    for f in features:
+        if (f["properties"].get("hauteur") or 0.0) >= 6.0 or f["properties"].get("cleabs") in LANDMARKS:
+            continue
+        c = ogr.CreateGeometryFromJson(json.dumps(f["geometry"])).Centroid()
+        x, y = town.xy(c.GetX(), c.GetY())
+        if not (0 < x < town.width and 0 < y < town.height):
+            continue
+        p = ogr.CreateGeometryFromWkt(f"POINT({x} {y})")
+        if town.land.Contains(p) and town.water.Distance(p) < 30.0:
+            out.append(f)
+    return out
+
+
+def build_buildings(out, bbox, args, grid=None, h=None, town=None):
     lon0, lat0, lon1, lat1 = bbox
     print(f"[buildings] {args.building_source} {lon0},{lat0} -> {lon1},{lat1}, "
           f"tiles {args.tile_size:.0f} m, lod {args.lod}")
@@ -791,6 +1229,8 @@ def build_buildings(out, bbox, args, grid=None, h=None):
         if limited or not os.path.exists(osm_path):
             features = bdtopo_features(lon0, lat0, lon1, lat1, args.cache, f"bdtopo_{tag}")
             features = [f for f in features if f["properties"].get("cleabs") not in LANDMARKS]
+            kiosks = {f["properties"]["cleabs"] for f in kiosk_features(features, town)}
+            features = [f for f in features if f["properties"].get("cleabs") not in kiosks]
             bdtopo_osm(near_water(features, grid, h, args) if limited else features, osm_path)
     else:
         limit = ""
@@ -802,7 +1242,13 @@ def build_buildings(out, bbox, args, grid=None, h=None):
     work = os.path.join(args.cache, f"{tag}_{args.building_source}_{args.tile_size:.0f}m_lod{args.lod}{limit}")
     os.makedirs(work, exist_ok=True)
     for name, tree, _ in tiles:
-        ET.ElementTree(tree).write(os.path.join(work, name + ".osm"), encoding="utf-8", xml_declaration=True)
+        tile_path = os.path.join(work, name + ".osm")
+        old = open(tile_path, "rb").read() if os.path.exists(tile_path) else None
+        ET.ElementTree(tree).write(tile_path, encoding="utf-8", xml_declaration=True)
+        if old != open(tile_path, "rb").read():
+            for stale in (name + ".obj", name + ".obj.mtl"):
+                if os.path.exists(os.path.join(work, stale)):
+                    os.remove(os.path.join(work, stale))
 
     land_dir = os.path.join(out, "models", "LandObject")
     os.makedirs(land_dir, exist_ok=True)
@@ -1330,6 +1776,7 @@ def build_port_objects(out, port, args):
     detail = Grid(*args.detail, args.detail_size)
     dem = dem_sampler(detail, args.cache, "detail")
     bottom = -args.fill_depth
+    tg = port.get("town")
     top = port["top"]
     entries = []
     faces = 0
@@ -1391,6 +1838,10 @@ def build_port_objects(out, port, args):
                     a, b = pts[k], pts[k + 1]
                     ob.wall(a, b, bottom, zs[k], zs[k + 1], "stone")
                     if land_side[k] is None:
+                        continue
+                    if tg is not None and tg.land.Distance(ogr.CreateGeometryFromWkt(
+                            "POINT({} {})".format(*tg.xy(ob.lon0 + (a[0] + b[0]) / 2.0 / ob.m_lon,
+                                                         ob.lat0 - (a[2] + b[2]) / 2.0 / ob.m_lat)))) < 3.0:
                         continue
                     off = land_side[k] * args.deck_width
                     deck = (zs[k] + zs[k + 1]) / 2.0
@@ -1508,7 +1959,7 @@ def tree_atlas(path, cell=256):
     Image.fromarray(a).save(path)
 
 
-def build_trees(out, grid, h, args):
+def build_trees(out, grid, h, args, town=None):
     lon0, lat0, lon1, lat1 = args.detail
     tag = f"{lon0}_{lat0}_{lon1}_{lat1}"
     zones = {}
@@ -1533,7 +1984,11 @@ def build_trees(out, grid, h, args):
         c, r = round((lon - grid.lon0) / grid.dx), round((grid.lat1 - lat) / grid.dy)
         return (r, c) if 0 <= r < grid.size and 0 <= c < grid.size else None
 
+    town_land = town.to_ll(town.land) if town is not None else None
+
     def ground_at(lon, lat):
+        if town_land is not None and town_land.Contains(ogr.CreateGeometryFromWkt(f"POINT({lon} {lat})")):
+            return float(town.surface(*town.xy(lon, lat))[0])
         x, y = (lon - grid.lon0) / grid.dx, (grid.lat1 - lat) / grid.dy
         c, r = min(max(int(x), 0), grid.size - 2), min(max(int(y), 0), grid.size - 2)
         corners = h[r:r + 2, c:c + 2]
@@ -1675,6 +2130,8 @@ def main():
     p.add_argument("--pier-width", type=float, default=3.0)
     p.add_argument("--tide-line", type=float)
     p.add_argument("--trees", action="store_true")
+    p.add_argument("--town", action="store_true")
+    p.add_argument("--town-bbox", nargs=4, type=float, metavar=("LON0", "LAT0", "LON1", "LAT1"))
     p.add_argument("--tree-distance", type=float, default=500.0)
     p.add_argument("--tree-density", type=float, default=0.012)
     p.add_argument("--tree-tile", type=float, default=1000.0)
@@ -1715,11 +2172,15 @@ def main():
     entries = []
     if args.buildings:
         bbox = args.buildings_bbox or args.detail or args.outer
-        entries += build_buildings(args.out, bbox, args, detail if args.detail else None, h_detail if args.detail else None)
+        entries += build_buildings(args.out, bbox, args, detail if args.detail else None, h_detail if args.detail else None,
+                                   port.get("town") if port else None)
     if port:
         entries += build_port_objects(args.out, port, args)
+        if port.get("town"):
+            entries += build_town_ground(args.out, port["town"], args)
+            entries += build_kiosks(args.out, port["town"], args)
     if args.trees and args.detail:
-        entries += build_trees(args.out, detail, h_detail, args)
+        entries += build_trees(args.out, detail, h_detail, args, port.get("town") if port else None)
     if entries:
         write_landobjects(args.out, entries)
 

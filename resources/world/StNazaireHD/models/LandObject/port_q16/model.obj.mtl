@@ -40,13 +40,6 @@ Ks 0.0 0.0 0.0
 map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db_s82.jpg
 map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db_s82.jpg
 
-newmtl deck_t
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_ccc7bd.jpg
-map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_ccc7bd.jpg
-
 newmtl stone_wet_2
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0

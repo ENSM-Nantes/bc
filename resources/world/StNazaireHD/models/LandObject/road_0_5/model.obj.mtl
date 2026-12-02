@@ -1,0 +1,7 @@
+newmtl road_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Asphalt010_Asphalt010_Color_ccccd1.png
+map_Kd ../osm_textures/cc0textures_Asphalt010_Asphalt010_Color_ccccd1.png
+

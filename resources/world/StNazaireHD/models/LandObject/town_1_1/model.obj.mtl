@@ -1,0 +1,7 @@
+newmtl ground_1_1_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/town_map_-2.20119_47.27145_1024.jpg
+map_Kd ../osm_textures/town_map_-2.20119_47.27145_1024.jpg
+

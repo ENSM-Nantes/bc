@@ -1,0 +1,21 @@
+newmtl road_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Asphalt010_Asphalt010_Color_ccccd1.png
+map_Kd ../osm_textures/cc0textures_Asphalt010_Asphalt010_Color_ccccd1.png
+
+newmtl paving_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_fffaf0.jpg
+map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_fffaf0.jpg
+
+newmtl parking_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Asphalt003_Asphalt003_Color_f5f5f5.jpg
+map_Kd ../osm_textures/cc0textures_Asphalt003_Asphalt003_Color_f5f5f5.jpg
+

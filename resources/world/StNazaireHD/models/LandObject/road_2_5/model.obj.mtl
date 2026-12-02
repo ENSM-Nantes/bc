@@ -1,0 +1,7 @@
+newmtl paving_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_fffaf0.jpg
+map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_fffaf0.jpg
+

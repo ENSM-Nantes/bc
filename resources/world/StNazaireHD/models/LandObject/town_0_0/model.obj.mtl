@@ -1,0 +1,21 @@
+newmtl ground_0_0_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/town_map_-2.20450_47.26920_1024.jpg
+map_Kd ../osm_textures/town_map_-2.20450_47.26920_1024.jpg
+
+newmtl ground_0_0_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/town_map_-2.20450_47.26920_1024_s90.jpg
+map_Kd ../osm_textures/town_map_-2.20450_47.26920_1024_s90.jpg
+
+newmtl ground_0_0_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/town_map_-2.20450_47.26920_1024_s82.jpg
+map_Kd ../osm_textures/town_map_-2.20450_47.26920_1024_s82.jpg
+

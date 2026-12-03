@@ -269,6 +269,14 @@ def polygons_of(geom):
     return []
 
 
+def port_window_town(grid, town):
+    r0 = max(0, int((grid.lat1 - town.lat1) / grid.dy))
+    r1 = min(grid.size, int(math.ceil((grid.lat1 - town.lat0) / grid.dy)) + 1)
+    c0 = max(0, int((town.lon0 - grid.lon0) / grid.dx))
+    c1 = min(grid.size, int(math.ceil((town.lon1 - grid.lon0) / grid.dx)) + 1)
+    return r0, r1, c0, c1
+
+
 class TownGround:
     def __init__(self, port, args, step=1.0, blend=25.0):
         self.lon0, self.lat0, self.lon1, self.lat1 = args.town_bbox or args.port_bbox
@@ -291,11 +299,6 @@ class TownGround:
         water = [self.to_m(g) for g, _ in water_polygons(Grid(*args.detail, args.detail_size), args.cache, "detail",
                                                           args.min_water_area)]
         water += [self.to_m(ogr.CreateGeometryFromJson(json.dumps(g))) for g in port["locks"]]
-        if args.exceptions:
-            with open(args.exceptions) as f:
-                for feat in json.load(f)["features"]:
-                    if "depth" in (feat.get("properties") or {}):
-                        water.append(self.to_m(ogr.CreateGeometryFromJson(json.dumps(feat["geometry"]))))
         water = self.union(water).Intersection(aoi.Buffer(50.0))
 
         drv = gdal.GetDriverByName("MEM")
@@ -341,6 +344,9 @@ class TownGround:
                 elif abs(low[0][1] - low[1][1]) > 1.0:
                     sgn = 1.0 if low[0][1] < low[1][1] else -1.0
                 else:
+                    continue
+                high_side = low[1] if sgn > 0 else low[0]
+                if high_side[0] or high_side[1] < tide + 1.2:
                     continue
                 for strip, k in ((lows, sgn), (highs, -sgn)):
                     ox, oy = k * 8.0 * nx_, k * 8.0 * ny_
@@ -413,7 +419,8 @@ class TownGround:
         x, y = np.atleast_1d(np.asarray(x, dtype=float)), np.atleast_1d(np.asarray(y, dtype=float))
         edge = np.minimum(np.minimum(x, self.width - x), np.minimum(y, self.height - y))
         w = np.clip(edge / self.blend, 0.0, 1.0)
-        return w * self.quay_level(x, y) + (1.0 - w) * self.sample(self.smooth, x, y)
+        top = self.quay_level(x, y)
+        return w * top + (1.0 - w) * self.sample(self.smooth, x, y)
 
     def lower(self, grid, h, args):
         cover = rasterize(grid, [self.to_ll(self.land.Buffer(3.0))], all_touched=True)
@@ -432,13 +439,27 @@ class TownGround:
             x = (grid.lon0 + cols * grid.dx - self.lon0) * self.m_lon
             y = (grid.lat1 - rows * grid.dy - self.lat0) * self.m_lat
             h[rows, cols] = np.maximum(h[rows, cols], self.surface(x, y) - 0.4)
+        tide = (args.tide_line or 2.0) + 0.2
+        r0, r1, c0, c1 = port_window_town(grid, self)
+        beach = np.zeros_like(cover)
+        beach[r0:r1, c0:c1] = True
+        beach &= ~cover & (h > 0) & (h < tide + 1.2)
+        rows, cols = np.nonzero(beach)
+        if len(rows):
+            x = (grid.lon0 + cols * grid.dx - self.lon0) * self.m_lon
+            y = (grid.lat1 - rows * grid.dy - self.lat0) * self.m_lat
+            edge = np.minimum(np.minimum(x, self.width - x), np.minimum(y, self.height - y))
+            w = np.clip(edge / self.blend, 0.0, 1.0)
+            h[rows, cols] = h[rows, cols] * (1.0 - w) - 1.5 * w
+        print(f"[town] {len(rows)} beach cells turned into water")
         rows, cols = np.nonzero(cover & (h > 0))
         lon = grid.lon0 + cols * grid.dx
         lat = grid.lat1 - rows * grid.dy
         x, y = (lon - self.lon0) * self.m_lon, (lat - self.lat0) * self.m_lat
         top = self.surface(x, y)
         cur = h[rows, cols]
-        under = cur < top + 1.5
+        edge = np.minimum(np.minimum(x, self.width - x), np.minimum(y, self.height - y))
+        under = (cur < top + 1.5) | (edge > self.blend)
         h[rows[under], cols[under]] = np.minimum(cur[under], top[under] - 0.4)
         print(f"[town] {int(under.sum())} terrain cells pushed under the quay surface")
 
@@ -611,8 +632,15 @@ def build_town_ground(out, tg, args, tile=250.0, cell=6.0, tex=1024):
             material = f"ground_{tx}_{ty}"
             for gx in np.arange(x0, x1, cell):
                 for gy in np.arange(y0, y1, cell):
-                    piece = part.Intersection(tg.rect(gx, gy, min(gx + cell, x1), min(gy + cell, y1)))
-                    for poly in polygons_of(piece):
+                    gx1, gy1 = min(gx + cell, x1), min(gy + cell, y1)
+                    piece = part.Intersection(tg.rect(gx, gy, gx1, gy1))
+                    if piece is None or piece.IsEmpty():
+                        continue
+                    if piece.GetArea() >= (gx1 - gx) * (gy1 - gy) * 0.999:
+                        cells = [[((gx, gy), (gx1, gy), (gx1, gy1)), ((gx, gy), (gx1, gy1), (gx, gy1))]]
+                    else:
+                        cells = []
+                    for poly in ([] if cells else polygons_of(piece)):
                         ring = poly.GetGeometryRef(0)
                         pts = [(ring.GetX(k), ring.GetY(k)) for k in range(ring.GetPointCount() - 1)]
                         if poly.GetGeometryCount() > 1:
@@ -625,13 +653,47 @@ def build_town_ground(out, tg, args, tile=250.0, cell=6.0, tex=1024):
                                     tris.append(tuple((r.GetX(k), r.GetY(k)) for k in range(3)))
                         else:
                             tris = ear_clip(pts)
+                        cells.append(tris)
+                    for tris in cells:
                         for tri in tris:
                             zs = tg.surface([p[0] for p in tri], [p[1] for p in tri])
+                            e1 = np.array([tri[1][0] - tri[0][0], tri[1][1] - tri[0][1], zs[1] - zs[0]])
+                            e2 = np.array([tri[2][0] - tri[0][0], tri[2][1] - tri[0][1], zs[2] - zs[0]])
+                            nrm = np.cross(e1, e2)
+                            steep = abs(nrm[2]) < 0.55 * max(np.linalg.norm(nrm), 1e-9)
                             verts = [ob.local(*tg.ll(p[0], p[1]), float(z)) for p, z in zip(tri, zs)]
-                            uvs = [((p[0] - x0) / (x1 - x0), (p[1] - y0) / (y1 - y0)) for p in tri]
-                            ob.polygon(verts, uvs, material)
+                            if steep:
+                                uvs = [((p[0] + p[1]) / 3.0, float(z) / 3.0) for p, z in zip(tri, zs)]
+                                ob.polygon(verts, uvs, "stone", two_sided=False)
+                            else:
+                                uvs = [((p[0] - x0) / (x1 - x0), (p[1] - y0) / (y1 - y0)) for p in tri]
+                                ob.polygon(verts, uvs, material, two_sided=False)
+            for poly in polygons_of(part):
+                for k in range(poly.GetGeometryCount()):
+                    ring = poly.GetGeometryRef(k)
+                    pts = [(ring.GetX(j), ring.GetY(j)) for j in range(ring.GetPointCount())]
+                    for (ax, ay), (bx, by) in zip(pts[:-1], pts[1:]):
+                        length = math.hypot(bx - ax, by - ay)
+                        if length < 0.05:
+                            continue
+                        mx, my = (ax + bx) / 2.0, (ay + by) / 2.0
+                        if min(mx, tg.width - mx, my, tg.height - my) < 1.0:
+                            continue
+                        nx_, ny_ = -(by - ay) / length, (bx - ax) / length
+                        side = [tg.land.Contains(ogr.CreateGeometryFromWkt(f"POINT({mx + sg * 0.6 * nx_} {my + sg * 0.6 * ny_})"))
+                                for sg in (1.0, -1.0)]
+                        if side[0] == side[1]:
+                            continue
+                        sg = -1.0 if side[0] else 1.0
+                        ix, iy = -sg * 0.15 * nx_, -sg * 0.15 * ny_
+                        za, zb = tg.surface([ax, bx], [ay, by])
+                        pa = ob.local(*tg.ll(ax + ix, ay + iy), 0.0)
+                        pb = ob.local(*tg.ll(bx + ix, by + iy), 0.0)
+                        ob.wall(pa, pb, -args.fill_depth, float(za), float(zb), "stone")
             name = f"town_{tx}_{ty}"
-            n = ob.save(os.path.join(land_dir, name), tex_dir, tex, {material: (image, (0.5, 0.5, 0.5))})
+            stone = (os.path.join(args.osm2world, "textures", "cc0textures", "Bricks008", "Bricks008_Color.jpg"),
+                     (0.50, 0.48, 0.43))
+            n = ob.save(os.path.join(land_dir, name), tex_dir, tex, {material: (image, (0.5, 0.5, 0.5)), "stone": stone})
             if not n:
                 shutil.rmtree(os.path.join(land_dir, name))
                 continue
@@ -1364,14 +1426,17 @@ class ObjBuilder:
     def local(self, lon, lat, y):
         return np.array([(lon - self.lon0) * self.m_lon, y, -(lat - self.lat0) * self.m_lat])
 
-    def polygon(self, pts, uvs, material):
+    def polygon(self, pts, uvs, material, two_sided=True):
         pts = [np.asarray(p, dtype=float) for p in pts]
         n = np.cross(pts[1] - pts[0], pts[2] - pts[0])
         norm = np.linalg.norm(n)
         if norm < 1e-9:
             return
         n = n / norm
-        for sign, order in ((1.0, range(len(pts))), (-1.0, range(len(pts) - 1, -1, -1))):
+        sides = ((1.0, range(len(pts))), (-1.0, range(len(pts) - 1, -1, -1)))
+        if not two_sided:
+            sides = sides[:1] if n[1] >= 0 else sides[1:]
+        for sign, order in sides:
             nn = n * sign
             side = facing(nn) if abs(nn[1]) < 0.3 else None
             idx = []
@@ -1464,6 +1529,102 @@ def dem_sampler(grid, cache, tag):
             return a[r, c]
         return -1e9
     return sample
+
+
+def axis_crossings(ob, a, b, quays):
+    length = float(np.linalg.norm(b - a))
+    d = (b - a) / length
+    axis = ogr.Geometry(ogr.wkbLineString)
+    axis.AddPoint_2D(a[0], a[2])
+    axis.AddPoint_2D(b[0], b[2])
+    crossings = []
+    for quay in quays:
+        pts = [ob.local(lon, lat, z) for lon, lat, z in quay["coords"]]
+        wall = ogr.Geometry(ogr.wkbLineString)
+        for p in pts:
+            wall.AddPoint_2D(p[0], p[2])
+        hit = axis.Intersection(wall)
+        for k in range(max(1, hit.GetGeometryCount())):
+            pt = hit.GetGeometryRef(k) if hit.GetGeometryCount() else hit
+            if pt.IsEmpty() or pt.GetGeometryName() != "POINT":
+                continue
+            s = (pt.GetX() - a[0]) * d[0] + (pt.GetY() - a[2]) * d[2]
+            near = min(pts, key=lambda p: (p[0] - pt.GetX()) ** 2 + (p[2] - pt.GetY()) ** 2)
+            crossings.append((s, near[1]))
+    return crossings
+
+
+def beam(ob, p, q, size, material):
+    t = q - p
+    length = float(np.linalg.norm(t))
+    if length < 1e-6:
+        return
+    t = t / length
+    up = np.array([0.0, 1.0, 0.0]) if abs(t[1]) < 0.9 else np.array([1.0, 0.0, 0.0])
+    u = np.cross(t, up)
+    u = u / np.linalg.norm(u) * size / 2.0
+    w = np.cross(t, u)
+    w = w / np.linalg.norm(w) * size / 2.0
+    corners = [u + w, -u + w, -u - w, u - w]
+    for k in range(4):
+        c0, c1 = corners[k], corners[(k + 1) % 4]
+        ob.polygon([p + c0, p + c1, q + c1, q + c0], [(0, 0), (size, 0), (size, length), (0, length)], material)
+    ob.polygon([q + c for c in corners], [(0, 0), (1, 0), (1, 1), (0, 1)], material)
+    ob.polygon([p + c for c in corners], [(0, 0), (1, 0), (1, 1), (0, 1)], material)
+
+
+def bascule_bridge(ob, a, b, quays, top):
+    if a[0] > b[0]:
+        a, b = b, a
+    crossings = axis_crossings(ob, a, b, quays)
+    if len(crossings) < 2:
+        return False
+    length = float(np.linalg.norm(b - a))
+    d = (b - a) / length
+    n = np.array([-d[2], 0.0, d[0]])
+    s0, z0 = min(crossings)
+    s1, z1 = max(crossings)
+    deck = max(z0, z1, top)
+    hinge, tip = s0 + 0.5, length
+    ob.box(a + d * hinge, b, 5.0, deck - 0.5, deck, "asphalt")
+    up = np.array([0.0, 1.0, 0.0])
+    panels = max(2, round((tip - hinge) / 3.5))
+
+    def height(s):
+        return 7.0 - 4.5 * (s - hinge) / (tip - hinge)
+
+    for sign in (1.0, -1.0):
+        ob.box(a + d * hinge + n * sign * 2.65, b + n * sign * 2.65, 0.15, deck - 1.0, deck + 0.2, "white_steel")
+        side = n * sign * 2.8
+        nodes = [hinge + (tip - hinge) * k / panels for k in range(panels + 1)]
+        low = [a + d * s + side + up * (deck + 0.2) for s in nodes]
+        high = [a + d * s + side + up * (deck + height(s)) for s in nodes]
+        beam(ob, low[0], low[-1], 0.35, "sage")
+        beam(ob, high[0], high[-1], 0.4, "sage")
+        for k in range(panels + 1):
+            beam(ob, low[k], high[k], 0.3, "sage")
+        for k in range(panels):
+            if k % 2:
+                beam(ob, low[k], high[k + 1], 0.25, "sage")
+            else:
+                beam(ob, high[k], low[k + 1], 0.25, "sage")
+        foot = [a + d * s + side for s in (hinge - 4.5, hinge)]
+        for f in foot:
+            beam(ob, f + up * (deck - 1.0), f + up * (deck + 9.5), 0.8, "sage")
+        beam(ob, foot[0] + up * (deck + 9.5), foot[1] + up * (deck + 9.5), 0.6, "sage")
+        beam(ob, foot[1] + up * (deck + 9.5), high[2], 0.35, "sage")
+        beam(ob, foot[0] + up * (deck + 9.5), high[1], 0.35, "sage")
+    for k in range(panels + 1):
+        s = hinge + (tip - hinge) * k / panels
+        if height(s) >= 5.4:
+            c = a + d * s + up * (deck + height(s))
+            beam(ob, c + n * 2.8, c - n * 2.8, 0.3, "sage")
+    for s in (hinge - 4.5, hinge):
+        c = a + d * s + up * (deck + 9.5)
+        beam(ob, c + n * 2.8, c - n * 2.8, 0.6, "sage")
+    ob.box(a + d * (hinge - 4.3), a + d * (hinge - 0.2), 5.2, deck + 5.4, deck + 9.2, "white")
+    ob.box(a + d * (hinge - 3.8), a + d * (hinge - 0.7), 4.0, deck + 9.2, deck + 9.9, "steel")
+    return True
 
 
 def swing_bridge(ob, a, b, quays, top, dem):
@@ -1761,6 +1922,7 @@ def build_port_objects(out, port, args):
         "blue": (os.path.join(textures, "Metal002", "Metal002_Color.jpg"), (0.20, 0.32, 0.62)),
         "white_steel": (os.path.join(textures, "Metal002", "Metal002_Color.jpg"), (0.62, 0.63, 0.65)),
         "asphalt": (os.path.join(textures, "Concrete034", "Concrete034_Color.jpg"), (0.18, 0.18, 0.19)),
+        "sage": (os.path.join(textures, "Metal002", "Metal002_Color.jpg"), (0.42, 0.50, 0.44)),
         "white": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.5, 0.5, 0.5)),
         "red": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.45, 0.05, 0.05)),
         "green": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.05, 0.32, 0.15)),
@@ -1875,6 +2037,9 @@ def build_port_objects(out, port, args):
         a, b = ob.local(line[0][0], line[0][1], 0.0), ob.local(line[-1][0], line[-1][1], 0.0)
         d = (b - a) / max(np.linalg.norm(b - a), 1e-6)
         if "sud" in name.lower() and swing_bridge(ob, a, b, port["quays"], top, dem):
+            finish(ob, f"port_b{i}", False)
+            continue
+        if "basculant" in name.lower() and bascule_bridge(ob, a, b, port["quays"], top):
             finish(ob, f"port_b{i}", False)
             continue
         a, b = a - d * 3.0, b + d * 3.0
@@ -2085,6 +2250,40 @@ def build_trees(out, grid, h, args, town=None):
     return entries
 
 
+LAYER_PLAN = "GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2"
+PLAN_SEA = (170, 213, 233)
+
+
+def plan_map(grid, args, piece=2048):
+    w, s, e, n = grid.lon0, grid.lat0, grid.lon1, grid.lat1
+    width_m = (e - w) * 111320.0 * math.cos(math.radians((s + n) / 2.0))
+    height_m = (n - s) * 111320.0
+    width = args.plan_map
+    height = int(round(width * height_m / width_m))
+    image = Image.new("RGB", (width, height), (255, 255, 255))
+    for y0 in range(0, height, piece):
+        for x0 in range(0, width, piece):
+            pw, ph = min(piece, width - x0), min(piece, height - y0)
+            lon0 = w + (e - w) * x0 / width
+            lon1 = w + (e - w) * (x0 + pw) / width
+            lat1 = n - (n - s) * y0 / height
+            lat0 = n - (n - s) * (y0 + ph) / height
+            path = fetch(wms_url(LAYER_PLAN, lat0, lon0, lat1, lon1, pw, ph, "image/png"),
+                         os.path.join(args.cache, f"plan_{w}_{s}_{e}_{n}_{width}_{x0}_{y0}.png"))
+            image.paste(Image.open(path).convert("RGB"), (x0, y0))
+    a = np.asarray(image).copy()
+    blank = (a == 255).all(axis=2)
+    labels, _ = ndimage.label(blank)
+    big = np.bincount(labels.ravel()) > 200000
+    big[0] = False
+    a[big[labels]] = PLAN_SEA
+    image = Image.fromarray(a)
+    name = "map.jpg"
+    image.save(os.path.join(args.out, name), quality=90)
+    print(f"[map] Plan IGN {width}x{height} px, {width_m / width:.1f} m/px -> {name}")
+    return name
+
+
 def write_landobjects(out, entries):
     lines = [f"Number={len(entries)}", ""]
     for n, e in enumerate(entries, 1):
@@ -2131,6 +2330,7 @@ def main():
     p.add_argument("--tide-line", type=float)
     p.add_argument("--trees", action="store_true")
     p.add_argument("--town", action="store_true")
+    p.add_argument("--plan-map", type=int, metavar="WIDTH_PX")
     p.add_argument("--town-bbox", nargs=4, type=float, metavar=("LON0", "LAT0", "LON1", "LAT1"))
     p.add_argument("--tree-distance", type=float, default=500.0)
     p.add_argument("--tree-density", type=float, default=0.012)
@@ -2185,7 +2385,9 @@ def main():
         write_landobjects(args.out, entries)
 
     header = f"Number={len(blocks)}\n"
-    if os.path.exists(os.path.join(args.out, "map.png")):
+    if args.plan_map:
+        header += f"MapImage={plan_map(outer, args)}\n"
+    elif os.path.exists(os.path.join(args.out, "map.png")):
         header += "MapImage=map.png\n"
     with open(os.path.join(args.out, "terrain.ini"), "w") as f:
         f.write(header + "\n" + "\n".join(blocks))

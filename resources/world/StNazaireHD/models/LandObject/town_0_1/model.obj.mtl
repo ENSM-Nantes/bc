@@ -5,31 +5,31 @@ Ks 0.0 0.0 0.0
 map_Ka ../osm_textures/town_map_-2.20450_47.27145_1024.jpg
 map_Kd ../osm_textures/town_map_-2.20450_47.27145_1024.jpg
 
-newmtl ground_0_1_2
+newmtl stone_0
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/town_map_-2.20450_47.27145_1024.jpg
-map_Kd ../osm_textures/town_map_-2.20450_47.27145_1024.jpg
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db_s68.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db_s68.jpg
 
-newmtl ground_0_1_0
+newmtl stone_3
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/town_map_-2.20450_47.27145_1024_s68.jpg
-map_Kd ../osm_textures/town_map_-2.20450_47.27145_1024_s68.jpg
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db_s90.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db_s90.jpg
 
-newmtl ground_0_1_3
+newmtl stone_1
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/town_map_-2.20450_47.27145_1024_s90.jpg
-map_Kd ../osm_textures/town_map_-2.20450_47.27145_1024_s90.jpg
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db_s82.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db_s82.jpg
 
-newmtl ground_0_1_1
+newmtl stone_2
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/town_map_-2.20450_47.27145_1024_s82.jpg
-map_Kd ../osm_textures/town_map_-2.20450_47.27145_1024_s82.jpg
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db.jpg
 

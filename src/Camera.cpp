@@ -220,7 +220,7 @@ irr::core::vector3df Camera::getForwardVector() const
 void Camera::moveForwards()
 {
     irr::core::vector3df frvLocal(1.0f*std::sin(irr::core::DEGTORAD*(lookAngle-angleCorrection))*std::cos(irr::core::DEGTORAD*lookUpAngle), 1.0f*std::sin(irr::core::DEGTORAD*lookUpAngle), 1.0f*std::cos(irr::core::DEGTORAD*(lookAngle-angleCorrection))*std::cos(irr::core::DEGTORAD*lookUpAngle));
-    views[currentView] += 0.05 * frvLocal;
+    views[currentView] += 0.5 * frvLocal;
 
     //For displaying position
     std::string cameraPositionText = "Camera: (";
@@ -236,7 +236,7 @@ void Camera::moveForwards()
 void Camera::moveBackwards()
 {
     irr::core::vector3df frvLocal(1.0f*std::sin(irr::core::DEGTORAD*(lookAngle-angleCorrection))*std::cos(irr::core::DEGTORAD*lookUpAngle), 1.0f*std::sin(irr::core::DEGTORAD*lookUpAngle), 1.0f*std::cos(irr::core::DEGTORAD*(lookAngle-angleCorrection))*std::cos(irr::core::DEGTORAD*lookUpAngle));
-    views[currentView] -= 0.05 * frvLocal;
+    views[currentView] -= 0.5 * frvLocal;
 
     //For displaying position
     std::string cameraPositionText = "Camera: (";

@@ -33,3 +33,108 @@ Ks 0.0 0.0 0.0
 map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_70707a.jpg
 map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_70707a.jpg
 
+newmtl grating_2
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_b8b8c2.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_b8b8c2.jpg
+
+newmtl grating_0
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_b8b8c2_s68.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_b8b8c2_s68.jpg
+
+newmtl grating_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_b8b8c2_s90.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_b8b8c2_s90.jpg
+
+newmtl grating_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_b8b8c2_s82.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_b8b8c2_s82.jpg
+
+newmtl grating_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_b8b8c2.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_b8b8c2.jpg
+
+newmtl white_steel_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_s90.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_s90.jpg
+
+newmtl white_steel_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_s82.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_s82.jpg
+
+newmtl white_steel_2
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color.jpg
+
+newmtl white_steel_0
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_s68.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_s68.jpg
+
+newmtl white_steel_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color.jpg
+
+newmtl white_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color.jpg
+
+newmtl white_0
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s68.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s68.jpg
+
+newmtl white_2
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color.jpg
+
+newmtl white_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s82.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s82.jpg
+
+newmtl white_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s90.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s90.jpg
+

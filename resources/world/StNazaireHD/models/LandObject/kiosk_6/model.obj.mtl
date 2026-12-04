@@ -1,3 +1,31 @@
+newmtl render_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s90.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s90.jpg
+
+newmtl render_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s82.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s82.jpg
+
+newmtl glass_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_292e33_s90.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_292e33_s90.jpg
+
+newmtl glass_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_292e33_s82.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_292e33_s82.jpg
+
 newmtl render_2
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
@@ -26,33 +54,33 @@ Ks 0.0 0.0 0.0
 map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_292e33_s68.jpg
 map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_292e33_s68.jpg
 
-newmtl render_1
+newmtl roof_3
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s82.jpg
-map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s82.jpg
+map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_57575c_s90.jpg
+map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_57575c_s90.jpg
 
-newmtl render_3
+newmtl roof_1
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s90.jpg
-map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s90.jpg
+map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_57575c_s82.jpg
+map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_57575c_s82.jpg
 
-newmtl glass_1
+newmtl roof_2
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_292e33_s82.jpg
-map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_292e33_s82.jpg
+map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_57575c.jpg
+map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_57575c.jpg
 
-newmtl glass_3
+newmtl roof_0
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_292e33_s90.jpg
-map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_292e33_s90.jpg
+map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_57575c_s68.jpg
+map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_57575c_s68.jpg
 
 newmtl roof_t
 Ka 1.0 1.0 1.0

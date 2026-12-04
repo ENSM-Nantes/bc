@@ -37,36 +37,36 @@ newmtl blue_2
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_66a3ff.jpg
-map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_66a3ff.jpg
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_7aebff.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_7aebff.jpg
 
 newmtl blue_0
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_66a3ff_s68.jpg
-map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_66a3ff_s68.jpg
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_7aebff_s68.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_7aebff_s68.jpg
 
 newmtl blue_3
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_66a3ff_s90.jpg
-map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_66a3ff_s90.jpg
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_7aebff_s90.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_7aebff_s90.jpg
 
 newmtl blue_1
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_66a3ff_s82.jpg
-map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_66a3ff_s82.jpg
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_7aebff_s82.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_7aebff_s82.jpg
 
 newmtl blue_t
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_66a3ff.jpg
-map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_66a3ff.jpg
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_7aebff.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_7aebff.jpg
 
 newmtl white_steel_2
 Ka 1.0 1.0 1.0
@@ -102,6 +102,76 @@ Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
 map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color.jpg
 map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color.jpg
+
+newmtl rust_red_2
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_ff703d.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_ff703d.jpg
+
+newmtl rust_red_0
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_ff703d_s68.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_ff703d_s68.jpg
+
+newmtl rust_red_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_ff703d_s90.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_ff703d_s90.jpg
+
+newmtl rust_red_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_ff703d_s82.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_ff703d_s82.jpg
+
+newmtl rust_red_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_ff703d.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_ff703d.jpg
+
+newmtl orange_2
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ffc229.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ffc229.jpg
+
+newmtl orange_0
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ffc229_s68.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ffc229_s68.jpg
+
+newmtl orange_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ffc229_s90.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ffc229_s90.jpg
+
+newmtl orange_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ffc229_s82.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ffc229_s82.jpg
+
+newmtl orange_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ffc229.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_ffc229.jpg
 
 newmtl steel_3
 Ka 1.0 1.0 1.0

@@ -47,7 +47,10 @@ SHADE = (0.68, 0.82, 1.0, 0.9)
 TERRACOTTA = "#b5653f"
 TEXTURE_GAIN = {"RoofingTiles003": (2.0, 2.05, 2.2)}
 TIDE_DAMP = 0.8
-LANDMARKS = {"BATIMENT0000000307246144": "triple_gable", "BATIMENT0000000307244482": "streamline"}
+LANDMARKS = {"BATIMENT0000000307246144": "triple_gable", "BATIMENT0000000307244482": "streamline",
+             "BATIMENT0000000307243971": "slab_tower", "BATIMENT0000000307243972": "slab_tower",
+             "BATIMENT0000000307243973": "slab_tower"}
+WHITE_TOWERS = {"BATIMENT0000000307243973"}
 TREE_VARIANTS = (((92, 112, 58), "round"), ((74, 98, 52), "round"), ((108, 120, 70), "round"),
                  ((58, 80, 52), "conifer"))
 CONIFER = 3
@@ -562,41 +565,44 @@ def build_kiosks(out, tg, args):
         ground = float(tg.surface([p[0] for p in xy], [p[1] for p in xy]).max())
         height = max(2.4, feat["properties"].get("hauteur") or 2.7)
         eave = ground + height
-        pts = [ob.local(c[0], c[1], 0.0) for c in ring]
-        if pts[0][0] != pts[-1][0] or pts[0][2] != pts[-1][2]:
-            pts.append(pts[0])
+        footprint = ogr.Geometry(ogr.wkbPolygon)
+        r = ogr.Geometry(ogr.wkbLinearRing)
+        for c in ring:
+            p = ob.local(c[0], c[1], 0.0)
+            r.AddPoint_2D(float(p[0]), float(p[2]))
+        r.CloseRings()
+        footprint.AddGeometry(r)
+        rounding = min(0.9, math.sqrt(max(footprint.GetArea(), 1.0)) * 0.18)
+        shrunk = footprint.Buffer(-rounding)
+        poly = shrunk.Buffer(rounding, 4) if not shrunk.IsEmpty() else footprint
+        parts = polygons_of(poly)
+        if not parts:
+            continue
+        outline = parts[0].GetGeometryRef(0)
+        pts = [np.array([outline.GetX(k), 0.0, outline.GetY(k)]) for k in range(outline.GetPointCount())]
         area = sum(pts[k][0] * pts[k + 1][2] - pts[k + 1][0] * pts[k][2] for k in range(len(pts) - 1))
         sign = 1.0 if area > 0 else -1.0
+        band0, band1 = ground + max(1.0, height - 1.5), eave - 0.3
         for a, b in zip(pts[:-1], pts[1:]):
             ob.wall(a, b, ground - 0.6, eave, eave, "render")
             length = float(math.hypot(b[0] - a[0], b[2] - a[2]))
-            if length < 2.0:
+            if length < 0.05:
                 continue
             d = (b - a) / length
-            out_n = np.array([d[2], 0.0, -d[0]]) * sign * 0.05
-            count = max(1, int(length / 2.6))
-            for k in range(count):
-                c = a + d * length * (k + 0.5) / count + out_n
-                half = min(0.55, length / count * 0.35)
-                y0, y1 = ground + 0.9, min(eave - 0.4, ground + 2.1)
-                ob.polygon([c - d * half + np.array([0, y0, 0]), c + d * half + np.array([0, y0, 0]),
-                            c + d * half + np.array([0, y1, 0]), c - d * half + np.array([0, y1, 0])],
-                           [(0, 0), (1, 0), (1, 1), (0, 1)], "glass")
-        poly = ogr.Geometry(ogr.wkbPolygon)
-        r = ogr.Geometry(ogr.wkbLinearRing)
-        for p in pts:
-            r.AddPoint_2D(float(p[0]), float(p[2]))
-        poly.AddGeometry(r)
-        slab = poly.Buffer(0.3, 2)
+            o = np.array([d[2], 0.0, -d[0]]) * sign * 0.04
+            ob.polygon([a + o + np.array([0, band0, 0]), b + o + np.array([0, band0, 0]),
+                        b + o + np.array([0, band1, 0]), a + o + np.array([0, band1, 0])],
+                       [(0, 0), (1, 0), (1, 1), (0, 1)], "glass")
+        slab = poly.Buffer(0.25, 4)
         top = polygons_of(slab)
         for part in top:
             outer = part.GetGeometryRef(0)
             rim = [(outer.GetX(k), outer.GetY(k)) for k in range(outer.GetPointCount() - 1)]
             for k in range(len(rim)):
                 (ax, az), (bx, bz) = rim[k], rim[(k + 1) % len(rim)]
-                ob.wall(np.array([ax, 0.0, az]), np.array([bx, 0.0, bz]), eave, eave + 0.35, eave + 0.35, "render")
+                ob.wall(np.array([ax, 0.0, az]), np.array([bx, 0.0, bz]), eave, eave + 0.3, eave + 0.3, "roof")
             for tri in ear_clip(rim):
-                ob.flat([(x, eave + 0.35, z) for x, z in tri], "roof")
+                ob.flat([(x, eave + 0.3, z) for x, z in tri], "roof")
         name = f"kiosk_{i}"
         if ob.save(os.path.join(land_dir, name), tex_dir, args.building_texture, materials):
             entries.append({"Type": name, "Lat": ob.lat0, "Long": ob.lon0, "HeightCorrection": 0,
@@ -692,7 +698,7 @@ def build_town_ground(out, tg, args, tile=250.0, cell=6.0, tex=1024):
                         ob.wall(pa, pb, -args.fill_depth, float(za), float(zb), "stone")
             name = f"town_{tx}_{ty}"
             stone = (os.path.join(args.osm2world, "textures", "cc0textures", "Bricks008", "Bricks008_Color.jpg"),
-                     (0.50, 0.48, 0.43))
+                     (0.57, 0.55, 0.50))
             n = ob.save(os.path.join(land_dir, name), tex_dir, tex, {material: (image, (0.5, 0.5, 0.5)), "stone": stone})
             if not n:
                 shutil.rmtree(os.path.join(land_dir, name))
@@ -1663,8 +1669,12 @@ def swing_bridge(ob, a, b, quays, top, dem):
             ob.box(p + off, q + off, 0.4, deck + 1.5, deck + 1.6, "white_steel")
             ribs = max(1, int((end - start) / 2.5))
             for k in range(ribs + 1):
-                c = p + (q - p) * k / ribs + n * sign * 2.3
-                ob.box(c - d * 0.08, c + d * 0.08, 0.12, deck - 0.9, deck + 1.5, "white_steel")
+                for face in (2.3, 1.95):
+                    c = p + (q - p) * k / ribs + n * sign * face
+                    ob.box(c - d * 0.12, c + d * 0.12, 0.1, deck - 0.9, deck + 1.5, "rust_red")
+            ob.box(p + n * sign * 1.5, q + n * sign * 1.5, 0.8, deck, deck + 0.06, "white_steel")
+            tail = a + d * (start if start == 0.0 else end) + n * sign * 1.4
+            ob.box(tail - d * 0.7, tail + d * 0.7, 1.0, deck, deck + 1.6, "orange")
         centre = a + d * pivot
         ob.cylinder(centre, 1.5, deck - 1.6, deck - 0.9, "steel")
         radius = pivot if start == 0.0 else length - pivot
@@ -1818,6 +1828,91 @@ def ogr_rings(geom):
                  for k in range(p.GetGeometryRef(0).GetPointCount())]) for p in polys if p.GetArea() > 1.0]
 
 
+def slab_tower(ob, ring, props, dem):
+    pts = [ob.local(c[0], c[1], 0.0) for c in ring]
+    outline = ogr.Geometry(ogr.wkbLinearRing)
+    for p in pts:
+        outline.AddPoint_2D(p[0], p[2])
+    outline.CloseRings()
+    poly = ogr.Geometry(ogr.wkbPolygon)
+    poly.AddGeometry(outline)
+    poly = poly.Buffer(0)
+    centre = poly.Centroid()
+    ground = dem(ob.lon0 + centre.GetX() / ob.m_lon, ob.lat0 - centre.GetY() / ob.m_lat)
+    if ground < -1e8:
+        ground = props.get("altitude_minimale_sol") or 0.0
+    height = props.get("hauteur") or 25.0
+    floors = int(props.get("nombre_d_etages") or round(height / 2.9))
+    storey = height / floors
+    eave = ground + height
+    white = props.get("cleabs") in WHITE_TOWERS
+    skin = "ochre"
+    attic = not white and (props.get("altitude_maximale_toit") or 0.0) - (props.get("altitude_minimale_sol") or 0.0) > height + 4.0
+
+    def faces(geom, bottom, top, material, decorate):
+        for part in polygons_of(geom):
+            r = part.GetGeometryRef(0)
+            rp = [np.array([r.GetX(k), 0.0, r.GetY(k)]) for k in range(r.GetPointCount())]
+            for a, b in zip(rp[:-1], rp[1:]):
+                ob.wall(a, b, bottom, top, top, material)
+                length = float(np.linalg.norm(b - a))
+                if length < 1.5:
+                    continue
+                d = (b - a) / length
+                n2 = np.array([-d[2], d[0]])
+                mid = (np.array([a[0], a[2]]) + np.array([b[0], b[2]])) / 2.0
+                if part.Contains(ogr.CreateGeometryFromWkt(f"POINT({mid[0] + n2[0] * 0.3} {mid[1] + n2[1] * 0.3})")):
+                    n2 = -n2
+                n = np.array([n2[0], 0.0, n2[1]])
+                decorate(a, b, d, n, length)
+            tris = part.DelaunayTriangulation()
+            for t in range(tris.GetGeometryCount()):
+                tri = tris.GetGeometryRef(t)
+                if part.Contains(tri.Centroid()):
+                    tr = tri.GetGeometryRef(0)
+                    ob.flat([(tr.GetX(k), top, tr.GetY(k)) for k in range(3)], "roof_flat")
+
+    def quad(a, b, y0, y1, material):
+        ob.polygon([a + np.array([0, y0, 0]), b + np.array([0, y0, 0]), b + np.array([0, y1, 0]),
+                    a + np.array([0, y1, 0])], [(0, 0), (1, 0), (1, 1), (0, 1)], material)
+
+    def facade(a, b, d, n, length):
+        balcony = n[0] > 0.5 and length > 8.0
+        for f in range(floors):
+            y = ground + f * storey
+            ob.box(a + n * 0.1, b + n * 0.1, 0.22, y + storey - 0.22, y + storey, "band_white")
+            if balcony and f > 0:
+                ob.box(a + n * 0.7, b + n * 0.7, 1.4, y, y + 0.18, "band_white")
+                quad(a + n * 1.4, b + n * 1.4, y + 0.18, y + 1.05, "band_white")
+                quad(a + n * 0.05, b + n * 0.05, y + 0.35, y + storey - 0.35, "glass")
+                continue
+            count = max(1, int(length / 3.0))
+            half = min(0.65, length / count * 0.3)
+            for k in range(count):
+                c = a + d * length * (k + 0.5) / count + n * 0.05
+                quad(c - d * half, c + d * half, y + 0.75, y + min(storey - 0.35, 2.1), "glass")
+
+    if white:
+        split = ground + storey * (floors - 2)
+        faces(poly, ground - 1.0, split, skin, facade)
+        faces(poly, split, eave, "render_white", lambda *a: None)
+    else:
+        faces(poly, ground - 1.0, eave, skin, facade)
+    parapet = poly.Buffer(0.15)
+    for part in polygons_of(parapet):
+        r = part.GetGeometryRef(0)
+        rp = [np.array([r.GetX(k), 0.0, r.GetY(k)]) for k in range(r.GetPointCount())]
+        for a, b in zip(rp[:-1], rp[1:]):
+            ob.wall(a, b, eave, eave + 0.8, eave + 0.8, "band_white")
+    if attic:
+        upper = poly.Buffer(-3.0)
+
+        def glazed(a, b, d, n, length):
+            quad(a + n * 0.05, b + n * 0.05, eave + 0.4, eave + storey - 0.3, "glazing")
+
+        faces(upper, eave, eave + storey + 0.3, "render_white", glazed)
+
+
 def streamline(ob, ring, props, dem, split=0.42, setback=1.0):
     pts = [ob.local(c[0], c[1], 0.0) for c in ring]
     poly_ring = ogr.Geometry(ogr.wkbLinearRing)
@@ -1912,17 +2007,22 @@ def build_port_objects(out, port, args):
             shutil.rmtree(os.path.join(land_dir, d))
     textures = os.path.join(args.osm2world, "textures", "cc0textures")
     materials = {
-        "stone": (os.path.join(textures, "Bricks008", "Bricks008_Color.jpg"), (0.50, 0.48, 0.43)),
-        "stone_damp": (os.path.join(textures, "Bricks008", "Bricks008_Color.jpg"), (0.40, 0.39, 0.34)),
-        "stone_wet": (os.path.join(textures, "Bricks008", "Bricks008_Color.jpg"), (0.31, 0.32, 0.25)),
+        "stone": (os.path.join(textures, "Bricks008", "Bricks008_Color.jpg"), (0.57, 0.55, 0.50)),
+        "stone_damp": (os.path.join(textures, "Bricks008", "Bricks008_Color.jpg"), (0.43, 0.42, 0.37)),
+        "stone_wet": (os.path.join(textures, "Bricks008", "Bricks008_Color.jpg"), (0.26, 0.27, 0.21)),
+        "rubber": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.05, 0.05, 0.05)),
+        "iron": (os.path.join(textures, "Metal002", "Metal002_Color.jpg"), (0.10, 0.10, 0.11)),
         "brick": (os.path.join(textures, "Bricks029", "Bricks029_Color.jpg"), (0.38, 0.28, 0.27)),
         "brick_dark": (os.path.join(textures, "Bricks029", "Bricks029_Color.jpg"), (0.20, 0.14, 0.13)),
         "deck": (os.path.join(textures, "Concrete034", "Concrete034_Color.jpg"), (0.40, 0.39, 0.37)),
         "steel": (os.path.join(textures, "Metal002", "Metal002_Color.jpg"), (0.22, 0.22, 0.24)),
-        "blue": (os.path.join(textures, "Metal002", "Metal002_Color.jpg"), (0.20, 0.32, 0.62)),
+        "blue": (os.path.join(textures, "Metal002", "Metal002_Color.jpg"), (0.24, 0.46, 0.68)),
+        "rust_red": (os.path.join(textures, "Metal002", "Metal002_Color.jpg"), (0.62, 0.22, 0.12)),
+        "orange": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.85, 0.38, 0.08)),
         "white_steel": (os.path.join(textures, "Metal002", "Metal002_Color.jpg"), (0.62, 0.63, 0.65)),
         "asphalt": (os.path.join(textures, "Concrete034", "Concrete034_Color.jpg"), (0.18, 0.18, 0.19)),
         "sage": (os.path.join(textures, "Metal002", "Metal002_Color.jpg"), (0.42, 0.50, 0.44)),
+        "grating": (os.path.join(textures, "Metal002", "Metal002_Color.jpg"), (0.36, 0.36, 0.38)),
         "white": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.5, 0.5, 0.5)),
         "red": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.45, 0.05, 0.05)),
         "green": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.05, 0.32, 0.15)),
@@ -1930,10 +2030,13 @@ def build_port_objects(out, port, args):
         "coping": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.55, 0.53, 0.50)),
         "glass": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.07, 0.08, 0.09)),
         "slate": (os.path.join(textures, "RoofingTiles003", "RoofingTiles003_Color.jpg"), (0.5, 0.5, 0.5)),
-        "render": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.50, 0.49, 0.47)),
+        "render": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.47, 0.41, 0.40)),
         "cladding": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.13, 0.13, 0.14)),
         "glazing": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.30, 0.33, 0.37)),
         "roof_flat": (os.path.join(textures, "Concrete034", "Concrete034_Color.jpg"), (0.20, 0.20, 0.21)),
+        "ochre": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.45, 0.39, 0.27)),
+        "band_white": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.58, 0.58, 0.56)),
+        "render_white": (os.path.join(textures, "Plaster002", "Plaster002_Color.jpg"), (0.55, 0.55, 0.53)),
     }
     detail = Grid(*args.detail, args.detail_size)
     dem = dem_sampler(detail, args.cache, "detail")
@@ -1953,6 +2056,22 @@ def build_port_objects(out, port, args):
             entries.append({"Type": name, "Lat": builder.lat0, "Long": builder.lon0, "HeightCorrection": 0,
                             "Rotation": 180, "Absolute": 1, "Collision": 1, "Radar": 1 if radar else 0})
 
+    def furniture(ob, a, b, water, deck, run):
+        seg = float(np.linalg.norm(b - a))
+        if seg < 0.5:
+            return run
+        d = (b - a) / seg
+        pos = (-run) % 7.0
+        while pos < seg:
+            c = a + d * pos
+            lo, hi = max(0.0, pos - 1.5), min(seg, pos + 1.5)
+            if hi - lo > 1.0:
+                ob.box(a + d * lo + water * 0.22, a + d * hi + water * 0.22, 0.38, deck - 1.7, deck - 1.2, "rubber")
+            if int(round((run + pos) / 7.0)) % 3 == 0:
+                ob.cylinder(c - water * 0.9, 0.22, deck - 0.1, deck + 0.55, "iron", segments=8)
+            pos += 7.0
+        return run + seg
+
     for i, quay in enumerate(port["quays"]):
         coords = quay["coords"]
         lat0 = float(np.mean([c[1] for c in coords]))
@@ -1968,6 +2087,17 @@ def build_port_objects(out, port, args):
                 ring.AddPoint_2D(p[0], p[2])
             poly = ogr.Geometry(ogr.wkbPolygon)
             poly.AddGeometry(ring)
+            run = 0.0
+            for k in range(len(pts) - 1):
+                a, b = pts[k], pts[k + 1]
+                dd = np.array([b[0] - a[0], b[2] - a[2]])
+                if np.linalg.norm(dd) < 0.5:
+                    continue
+                nrm = np.array([-dd[1], dd[0]]) / np.linalg.norm(dd)
+                mid = (np.array([a[0], a[2]]) + np.array([b[0], b[2]])) / 2.0 + nrm * 0.5
+                if poly.Contains(ogr.CreateGeometryFromWkt(f"POINT({mid[0]} {mid[1]})")):
+                    nrm = -nrm
+                run = furniture(ob, a, b, np.array([nrm[0], 0.0, nrm[1]]), (zs[k] + zs[k + 1]) / 2.0, run)
             cap = float(np.median(zs))
             tris = poly.DelaunayTriangulation()
             for t in range(tris.GetGeometryCount()):
@@ -1996,11 +2126,13 @@ def build_port_objects(out, port, args):
                 s = 1.0 if probe[0] > probe[1] else -1.0
                 land_side.append(np.array([s * normal[0], 0.0, s * normal[1]]))
             if any(side is not None for side in land_side):
+                run = 0.0
                 for k in range(len(pts) - 1):
                     a, b = pts[k], pts[k + 1]
                     ob.wall(a, b, bottom, zs[k], zs[k + 1], "stone")
                     if land_side[k] is None:
                         continue
+                    run = furniture(ob, a, b, -land_side[k], (zs[k] + zs[k + 1]) / 2.0, run)
                     if tg is not None and tg.land.Distance(ogr.CreateGeometryFromWkt(
                             "POINT({} {})".format(*tg.xy(ob.lon0 + (a[0] + b[0]) / 2.0 / ob.m_lon,
                                                          ob.lat0 - (a[2] + b[2]) / 2.0 / ob.m_lat)))) < 3.0:
@@ -2025,11 +2157,40 @@ def build_port_objects(out, port, args):
                         ob.box(c - d * 0.3, c + d * 0.3, 0.6, bottom, deck - 0.6, "stone")
         finish(ob, f"port_q{i}", True)
 
+    ends = [(g[0], g[-1]) for g in port["gates"]]
     for i, gate in enumerate(port["gates"]):
         ob = ObjBuilder(float(np.mean([p[1] for p in gate])), float(np.mean([p[0] for p in gate])))
         pts = [ob.local(lon, lat, 0.0) for lon, lat in gate]
+        walk = top - 0.5
+        up = np.array([0.0, 1.0, 0.0])
         for k in range(len(pts) - 1):
-            ob.box(pts[k], pts[k + 1], 1.0, bottom, top - 0.3, "steel")
+            a, b = pts[k], pts[k + 1]
+            seg = float(np.linalg.norm(b - a))
+            if seg < 0.3:
+                continue
+            d = (b - a) / seg
+            n = np.array([-d[2], 0.0, d[0]])
+            ob.box(a, b, 0.9, bottom, walk - 0.1, "steel")
+            ob.box(a, b, 1.6, walk - 0.1, walk, "grating")
+            for side in (0.75, -0.75):
+                posts = max(1, int(seg / 1.5))
+                for j in range(posts + 1):
+                    c = a + (b - a) * j / posts + n * side
+                    beam(ob, c + up * walk, c + up * (walk + 1.1), 0.06, "white_steel")
+                for h in (0.55, 1.1):
+                    beam(ob, a + n * side + up * (walk + h), b + n * side + up * (walk + h), 0.06, "white_steel")
+        others = [e for j, pair in enumerate(ends) if j != i for e in pair]
+
+        def gap(p):
+            return min([math.hypot((p[0] - q[0]) * ob.m_lon, (p[1] - q[1]) * ob.m_lat) for q in others] + [1e9])
+
+        if others and min(gap(gate[0]), gap(gate[-1])) < 3.0 and len(pts) >= 2:
+            heel, toe = (pts[-1], pts[0]) if gap(gate[0]) < gap(gate[-1]) else (pts[0], pts[-1])
+            along = (heel - toe) / max(float(np.linalg.norm(heel - toe)), 1e-6)
+            grip = heel - along * float(np.linalg.norm(heel - toe)) * 0.35
+            anchor = heel + along * 5.5
+            beam(ob, grip + up * (walk + 0.3), anchor + up * (top + 0.5), 0.5, "white")
+            ob.box(anchor - along * 0.8, anchor + along * 0.8, 1.2, top, top + 0.9, "white")
         finish(ob, f"port_g{i}", True)
 
     for i, (name, line) in enumerate(port["bridges"]):
@@ -2075,7 +2236,8 @@ def build_port_objects(out, port, args):
         geom = feat["geometry"]
         ring = (geom["coordinates"][0] if geom["type"] == "Polygon" else geom["coordinates"][0][0])
         ob = ObjBuilder(float(np.mean([c[1] for c in ring])), float(np.mean([c[0] for c in ring])))
-        builder = {"triple_gable": triple_gable, "streamline": streamline}[LANDMARKS[feat["properties"]["cleabs"]]]
+        builder = {"triple_gable": triple_gable, "streamline": streamline,
+                   "slab_tower": slab_tower}[LANDMARKS[feat["properties"]["cleabs"]]]
         builder(ob, ring, feat["properties"], dem)
         finish(ob, f"port_m{i}", True)
 

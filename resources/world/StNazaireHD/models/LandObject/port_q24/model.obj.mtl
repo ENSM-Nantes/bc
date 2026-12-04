@@ -2,15 +2,85 @@ newmtl stone_3
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db_s90.jpg
-map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db_s90.jpg
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_s90.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_s90.jpg
 
 newmtl stone_1
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db_s82.jpg
-map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db_s82.jpg
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_s82.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_s82.jpg
+
+newmtl rubber_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_1a1a1a_s90.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_1a1a1a_s90.jpg
+
+newmtl rubber_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_1a1a1a_s82.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_1a1a1a_s82.jpg
+
+newmtl rubber_0
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_1a1a1a_s68.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_1a1a1a_s68.jpg
+
+newmtl rubber_2
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_1a1a1a.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_1a1a1a.jpg
+
+newmtl rubber_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_1a1a1a.jpg
+map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_1a1a1a.jpg
+
+newmtl iron_3
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_333338_s90.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_333338_s90.jpg
+
+newmtl iron_1
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_333338_s82.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_333338_s82.jpg
+
+newmtl iron_0
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_333338_s68.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_333338_s68.jpg
+
+newmtl iron_2
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_333338.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_333338.jpg
+
+newmtl iron_t
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+map_Ka ../osm_textures/cc0textures_Metal002_Metal002_Color_333338.jpg
+map_Kd ../osm_textures/cc0textures_Metal002_Metal002_Color_333338.jpg
 
 newmtl deck_t
 Ka 1.0 1.0 1.0
@@ -23,13 +93,13 @@ newmtl stone_2
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db.jpg
-map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db.jpg
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color.jpg
 
 newmtl stone_0
 Ka 1.0 1.0 1.0
 Kd 1.0 1.0 1.0
 Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db_s68.jpg
-map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_fff5db_s68.jpg
+map_Ka ../osm_textures/cc0textures_Bricks008_Bricks008_Color_s68.jpg
+map_Kd ../osm_textures/cc0textures_Bricks008_Bricks008_Color_s68.jpg
 

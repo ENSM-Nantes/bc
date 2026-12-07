@@ -1844,8 +1844,11 @@ def slab_tower(ob, ring, props, dem):
     height = props.get("hauteur") or 25.0
     floors = int(props.get("nombre_d_etages") or round(height / 2.9))
     storey = height / floors
-    eave = ground + height
     white = props.get("cleabs") in WHITE_TOWERS
+    if white:
+        floors -= 3
+        height = storey * floors
+    eave = ground + height
     skin = "ochre"
     attic = not white and (props.get("altitude_maximale_toit") or 0.0) - (props.get("altitude_minimale_sol") or 0.0) > height + 4.0
 
@@ -1892,12 +1895,7 @@ def slab_tower(ob, ring, props, dem):
                 c = a + d * length * (k + 0.5) / count + n * 0.05
                 quad(c - d * half, c + d * half, y + 0.75, y + min(storey - 0.35, 2.1), "glass")
 
-    if white:
-        split = ground + storey * (floors - 2)
-        faces(poly, ground - 1.0, split, skin, facade)
-        faces(poly, split, eave, "render_white", lambda *a: None)
-    else:
-        faces(poly, ground - 1.0, eave, skin, facade)
+    faces(poly, ground - 1.0, eave, skin, facade)
     parapet = poly.Buffer(0.15)
     for part in polygons_of(parapet):
         r = part.GetGeometryRef(0)

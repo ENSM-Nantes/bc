@@ -96,31 +96,3 @@ Ks 0.0 0.0 0.0
 map_Ka ../osm_textures/cc0textures_Concrete034_Concrete034_Color_66666b.jpg
 map_Kd ../osm_textures/cc0textures_Concrete034_Concrete034_Color_66666b.jpg
 
-newmtl render_white_2
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color.jpg
-map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color.jpg
-
-newmtl render_white_0
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s68.jpg
-map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s68.jpg
-
-newmtl render_white_1
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s82.jpg
-map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s82.jpg
-
-newmtl render_white_3
-Ka 1.0 1.0 1.0
-Kd 1.0 1.0 1.0
-Ks 0.0 0.0 0.0
-map_Ka ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s90.jpg
-map_Kd ../osm_textures/cc0textures_Plaster002_Plaster002_Color_s90.jpg
-

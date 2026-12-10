@@ -63,8 +63,14 @@ void HeadingHolding::update(sTime& aTime)
   std::cout << "mHdgGoalRamp : " << mHdgGoalRamp << std::endl;
   std::cout << "wheelCmd : " << wheelCmd << std::endl;
 
-  //ajouter un limiteur -/+ 5° sur la commande de barre
-  
+  if(wheelCmd > 5)
+    {
+      wheelCmd = 5;
+    }
+  else if(wheelCmd < -5)
+    {
+      wheelCmd = -5;
+    }
   
   mOwnShip->setWheel(wheelCmd);
 }

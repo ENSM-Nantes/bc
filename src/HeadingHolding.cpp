@@ -38,6 +38,7 @@ void HeadingHolding::update(sTime& aTime)
 {
   if(!mEnabled || nullptr == mOwnShip) return;
 
+  static unsigned int cpt = 0;
   float currentHeading = Angles::normaliseAngle(mOwnShip->getHeading()*irr::core::RADTODEG);
 
   float rampToGoal = wrap180(mHeadingGoal - mHdgGoalRamp);
@@ -51,18 +52,23 @@ void HeadingHolding::update(sTime& aTime)
     rampRate = (rampToGoal > 0) ? RAMP_SPEED : -RAMP_SPEED;
     mHdgGoalRamp = Angles::normaliseAngle(mHdgGoalRamp + rampRate * aTime.deltaTime);
   }
+
   float diffGoal = wrap180(mHdgGoalRamp - currentHeading);
   float rotDeg = mOwnShip->getRateOfTurn() * irr::core::RADTODEG;
 
-  float wheelCmd = KP * diffGoal + (KD * (RAMP_SPEED - rotDeg));
+  float wheelCmd = (KP * diffGoal) - (KD * (RAMP_SPEED - rotDeg));
 
-  std::cout << "diffGoal : " << diffGoal << std::endl;
-  //std::cout << "Ramp to Goal : " << rampToGoal << std::endl;
-  std::cout << "step : " << step << std::endl;
-  //std::cout << "rampRate : " << rampRate << std::endl;
-  std::cout << "mHdgGoalRamp : " << mHdgGoalRamp << std::endl;
-  std::cout << "wheelCmd : " << wheelCmd << std::endl;
-
+  if(cpt == 100)
+    {
+      //std::cout << "diffGoal : " << diffGoal << std::endl;
+      //std::cout << "Ramp to Goal : " << rampToGoal << std::endl;
+      //std::cout << "step : " << step << std::endl;
+      //std::cout << "rampRate : " << rampRate << std::endl;
+      std::cout << "mHdgGoalRamp : " << mHdgGoalRamp << std::endl;
+      std::cout << "wheelCmd : " << wheelCmd << std::endl;
+      cpt = 0;
+    }
+  
   if(wheelCmd > 5)
     {
       wheelCmd = 5;
@@ -73,6 +79,7 @@ void HeadingHolding::update(sTime& aTime)
     }
   
   mOwnShip->setWheel(wheelCmd);
+  cpt++;
 }
 
 void HeadingHolding::setCommand(bool aEnable, float aHeading)

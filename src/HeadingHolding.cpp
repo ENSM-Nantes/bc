@@ -62,7 +62,7 @@ void HeadingHolding::update(sTime& aTime)
     {
       //std::cout << "diffGoal : " << diffGoal << std::endl;
       //std::cout << "Ramp to Goal : " << rampToGoal << std::endl;
-      std::cout << "Time : " <<  aTime.deltaTime << std::endl;
+      std::cout << "Time : " <<  aTime.currentTime << std::endl;
       //std::cout << "rampRate : " << rampRate << std::endl;
       std::cout << "mHdgGoalRamp : " << mHdgGoalRamp << std::endl;
       std::cout << "wheelCmd : " << wheelCmd << std::endl;

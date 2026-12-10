@@ -58,11 +58,11 @@ void HeadingHolding::update(sTime& aTime)
 
   float wheelCmd = (KP * diffGoal) - (KD * (RAMP_SPEED - rotDeg));
 
-  if(cpt == 100)
+  if(cpt == 50)
     {
       //std::cout << "diffGoal : " << diffGoal << std::endl;
       //std::cout << "Ramp to Goal : " << rampToGoal << std::endl;
-      //std::cout << "step : " << step << std::endl;
+      std::cout << "step : " << step << std::endl;
       //std::cout << "rampRate : " << rampRate << std::endl;
       std::cout << "mHdgGoalRamp : " << mHdgGoalRamp << std::endl;
       std::cout << "wheelCmd : " << wheelCmd << std::endl;

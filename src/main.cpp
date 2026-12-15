@@ -325,6 +325,7 @@ int main(int argc, char ** argv)
   irr::u32 graphicsHeight = IniFile::iniFileTou32(iniFilename, "graphics_height");
   irr::u32 graphicsDepth = IniFile::iniFileTou32(iniFilename, "graphics_depth");
   bool fullScreen = (IniFile::iniFileTou32(iniFilename, "graphics_mode")==1); //1 for full screen
+  bool fakeFullScreen = (IniFile::iniFileTou32(iniFilename, "graphics_mode")==3);
   irr::u32 antiAlias = IniFile::iniFileTou32(iniFilename, "anti_alias"); // 0 or 1 for disabled, 2,4,6,8 etc for FSAA
   irr::u32 directX = IniFile::iniFileTou32(iniFilename, "use_directX"); // 0 for openGl, 1 for directX (if available)
   irr::u32 disableShaders = IniFile::iniFileTou32(iniFilename, "disable_shaders"); // 0 for normal, 1 for no shaders
@@ -454,7 +455,7 @@ int main(int argc, char ** argv)
 #endif
 
     if (graphicsWidth == 0) {
-      if (fullScreen) {
+      if (fullScreen || fakeFullScreen) {
 	graphicsWidth = deskres.Width;
       } else {
 	graphicsWidth = 1200 * fontScale; // deskres.Width*0.8;
@@ -464,7 +465,7 @@ int main(int argc, char ** argv)
       }
     }
     if (graphicsHeight == 0) {
-      if (fullScreen) {
+      if (fullScreen || fakeFullScreen) {
 	graphicsHeight = deskres.Height;
       }
       else {
@@ -500,6 +501,57 @@ int main(int argc, char ** argv)
   Lang language(languageFile);
 
   irr::SIrrlichtCreationParameters deviceParameters;
+
+#ifdef _WIN32
+  if (fakeFullScreen) {
+    int requestedMonitor = IniFile::iniFileTou32(iniFilename, "monitor")-1;
+    const char* win32ClassName = "CIrrlichtWindowsTestDialog";
+    HINSTANCE hInstance = 0;
+    WNDCLASSEX wcex;
+    wcex.cbSize = sizeof(WNDCLASSEX);
+    wcex.style = CS_HREDRAW | CS_VREDRAW;
+    wcex.lpfnWndProc = (WNDPROC)CustomWndProc;
+    wcex.cbClsExtra = 0;
+    wcex.cbWndExtra = DLGWINDOWEXTRA;
+    wcex.hInstance = hInstance;
+    wcex.hIcon = NULL;
+    wcex.hCursor = LoadCursor(NULL, IDC_ARROW);
+    wcex.hbrBackground = (HBRUSH)(COLOR_WINDOW);
+    wcex.lpszMenuName = 0;
+    wcex.lpszClassName = win32ClassName;
+    wcex.hIconSm = 0;
+    RegisterClassEx(&wcex);
+
+    RECT rc;
+    cMonitorsVec monitors;
+    if (requestedMonitor > -1 && (int)monitors.iMonitors.size() > requestedMonitor) {
+      rc = monitors.rcMonitors[requestedMonitor];
+    } else {
+      if (GetSystemMetrics(SM_CMONITORS) > 1) {
+        irr::core::stringw locationMessageW = language.translate("moveMessage");
+        std::wstring wlocationMessage = std::wstring(locationMessageW.c_str());
+        std::string slocationMessage(wlocationMessage.begin(), wlocationMessage.end());
+        MessageBoxA(nullptr, slocationMessage.c_str(), "Multi monitor", MB_OK);
+      }
+      POINT p;
+      p.x = 0;
+      p.y = 0;
+      GetCursorPos(&p);
+      HMONITOR monitor = MonitorFromPoint(p, MONITOR_DEFAULTTOPRIMARY);
+      MONITORINFO mi;
+      mi.cbSize = sizeof(mi);
+      GetMonitorInfo(monitor, &mi);
+      rc = mi.rcMonitor;
+    }
+
+    graphicsWidth = rc.right - rc.left;
+    graphicsHeight = rc.bottom - rc.top;
+    HWND hWnd = CreateWindowA(win32ClassName, "Bridge Command",
+                              WS_VISIBLE | WS_POPUP, rc.left, rc.top, graphicsWidth, graphicsHeight,
+                              NULL, NULL, hInstance, NULL);
+    deviceParameters.WindowId = hWnd;
+  }
+#endif
 
   //create device
   deviceParameters.DriverType = irr::video::EDT_OPENGL;

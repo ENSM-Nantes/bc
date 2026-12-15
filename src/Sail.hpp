@@ -8,7 +8,7 @@
 #include "irrlicht.h"
 
 #define TOTAL_SAIL_DIM_COUNT (5)
-#define SAILS_MAX (4)
+#define SAILS_MAX (6)
 #define ROTOR_TIME_TO_MAX_SPEED (30)
 #define ROTOR_MAX_SPEED (3.12)
 

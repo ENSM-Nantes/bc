@@ -80,7 +80,7 @@ public:
   void setWeather(float aWeather); 
   float getWeather() const;
   void setRain(float aRainIntensity); 
-  float getRain() const;
+  float getRainIntensity() const;
   void setVisibility(float aVisibilityNm);
   float getVisibility() const;
 

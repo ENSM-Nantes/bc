@@ -366,7 +366,7 @@ HeadingHolding* SimulationModel::getHeadingHolding(void)
 void SimulationModel::setWeather(float aWeather){mWeather = aWeather;}
 float SimulationModel::getWeather() const {return mWeather;}
 void SimulationModel::setRain(float aRainIntensity){mRainIntensity = aRainIntensity;}
-float SimulationModel::getRain() const {return mRainIntensity;}
+float SimulationModel::getRainIntensity() const {return mRainIntensity;}
 void SimulationModel::setVisibility(float aVisibilityNm){mVisibilityRange = aVisibilityNm;}
 float SimulationModel::getVisibility() const{return mVisibilityRange;}
 

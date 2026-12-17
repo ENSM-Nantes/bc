@@ -992,7 +992,7 @@ std::string& Message::KeepAlive(void)
   msg.append(",");
   msg.append(Utilities::lexical_cast<std::string>(pModel->getWind()->getTrueDirection()));
   msg.append(",");
-  msg.append(Utilities::lexical_cast<std::string>(pModel->getRain()));
+  msg.append(Utilities::lexical_cast<std::string>(pModel->getRainIntensity()));
   msg.append(",");
   msg.append(Utilities::lexical_cast<std::string>(pModel->getWind()->getTrueSpeed()));
   msg.append(",");

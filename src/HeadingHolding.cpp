@@ -5,7 +5,7 @@
 
 
 static const float KP = 0.23;
-static const float KD = 3;
+static const float KD = 18;
 static const float RAMP_SPEED = 0.1666; //deg/s
 
 static float wrap180(float aAngle)
@@ -56,7 +56,7 @@ void HeadingHolding::update(sTime& aTime)
   float diffGoal = wrap180(mHdgGoalRamp - currentHeading);
   float rotDeg = mOwnShip->getRateOfTurn() * irr::core::RADTODEG;
 
-  float wheelCmd = (KP * diffGoal) - (KD * (RAMP_SPEED - rotDeg));
+  float wheelCmd = (KP * diffGoal) + (KD * (RAMP_SPEED - rotDeg));
 
   if(cpt == 20)
     {

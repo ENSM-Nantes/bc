@@ -252,6 +252,7 @@
     <ClCompile Include="..\VRInterface.cpp" />
     <ClCompile Include="..\Water.cpp" />
     <ClCompile Include="..\iprof.cpp" />
+    <ClCompile Include="..\Wake.cpp" />
     <ClCompile Include="..\Wind.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -333,6 +334,7 @@
     <ClInclude Include="..\Water.hpp" />
     <ClInclude Include="..\iprof.hpp" />
     <ClInclude Include="..\hitime.hpp" />
+    <ClInclude Include="..\Wake.hpp" />
     <ClInclude Include="..\Wind.hpp" />
   </ItemGroup>
   <ItemGroup>

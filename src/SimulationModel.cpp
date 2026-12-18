@@ -159,6 +159,7 @@ SimulationModel::SimulationModel(irr::IrrlichtDevice* aDev, GUIMain* aGui, Sound
   if (mModelParameters.vrMode) waterReflection = false;
   
   mWater->load(mSmgr,mOwnShip->getSceneNode(),mWeather,mModelParameters.disableShaders,waterReflection,mModelParameters.waterSegments);
+  mWake = new Wake(mSmgr, mOwnShip, mWater);
 
   if (1 == mOwnShip->getNumberProp()) aGui->setSingleEngine();
 
@@ -237,6 +238,7 @@ SimulationModel::~SimulationModel()
 {
   delete mGuiData;
   delete mTerrain;
+  mWake->drop();
   delete mWater;
   delete mTide;
   delete mBuoys;
@@ -488,6 +490,10 @@ void SimulationModel::update()
   //update water position
   mWater->update(mTideHeight,mCamera->getPosition(),mLight->getLightLevel(), mWeather);
 
+  float windFlow = (mWind->getTrueDirection() + 180) * irr::core::DEGTORAD;
+  irr::core::vector2df windVector = irr::core::vector2df(sin(windFlow), cos(windFlow)) * (mWind->getTrueSpeed() * KTS_TO_MPS);
+  mWake->update(mTime.deltaTime, mTideHeight, mTide->getTidalStream(mTerrain->xToLong(mOwnShip->getPosition().X + mOffsetPosition.X), mTerrain->zToLat(mOwnShip->getPosition().Z + mOffsetPosition.Z), mTime.absoluteTime), windVector);
+
   //Keep Ownship near origin to more precision 
   if(mOwnShip->getPosition().getLength() > 1000)
     {
@@ -509,6 +515,7 @@ void SimulationModel::update()
       mLandObjects->moveNode(deltaX,0,deltaZ);
       mLandLights->moveNode(deltaX,0,deltaZ);
       mManOverboard->moveNode(deltaX,0,deltaZ);
+      mWake->moveNode(deltaX,0,deltaZ);
 
       // Also move camera if in 'frozen' mode
       mCamera->applyOffset(deltaX,0,deltaZ);

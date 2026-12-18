@@ -48,6 +48,7 @@
 #include "OperatingModeEnum.hpp"
 #include "Solver.hpp"
 #include "Wind.hpp"
+#include "Wake.hpp"
 
 
 
@@ -176,6 +177,7 @@ private:
   Light* mLight;
   Collision* mCollision;
   Wind* mWind;
+  Wake* mWake;
   
   /*Views*/
   float mCurrentZoom; // Zoom currently in use

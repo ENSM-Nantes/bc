@@ -217,8 +217,7 @@
                     id == GUIMain::GUI_ID_WINDDIRECTION_SCROLL_BAR ||
                     id == GUIMain::GUI_ID_WINDSPEED_SCROLL_BAR ||
                     id == GUIMain::GUI_ID_STREAMDIRECTION_SCROLL_BAR ||
-                    id == GUIMain::GUI_ID_STREAMSPEED_SCROLL_BAR ||
-                    id == GUIMain::GUI_ID_STREAMOVERRIDE_BOX) {
+                    id == GUIMain::GUI_ID_STREAMSPEED_SCROLL_BAR) {
                     //Weather
                     //9 elements in 'Set weather' command: SW,weather,rain,vis,windDirection,windSpeed,streamDirection,streamSpeed,streamOverride
                     irr::f32 weather=gui->getWeather();
@@ -228,7 +227,6 @@
                     irr::f32 windSpeed=gui->getWindSpeed();
                     irr::f32 streamDirection=gui->getStreamDirection();
                     irr::f32 streamSpeed=gui->getStreamSpeed();
-                    bool streamOverride=gui->getStreamOverride();
 
                     std::string messageToSend = "MCSW,";
                     messageToSend.append(Utilities::lexical_cast<std::string>(weather));
@@ -245,7 +243,7 @@
                     messageToSend.append(",");
                     messageToSend.append(Utilities::lexical_cast<std::string>(streamSpeed));
                     messageToSend.append(",");
-                    if (streamOverride) {
+                    if (streamSpeed > 0) {
                         messageToSend.append("1");
                     } else {
                         messageToSend.append("0");

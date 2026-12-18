@@ -123,39 +123,10 @@ GUIMain::GUIMain(irr::IrrlichtDevice* device, Lang* language)
     visibilityBar->setLargeStep(5);
     visibilityBar->setSmallStep(1);
 
-    guienv->addStaticText(language->translate("wind").c_str(),irr::core::rect<irr::s32>(0*fw,7.5*fh,10*fw,8.5*fh),false,true,weatherTab)->setTextAlignment(irr::gui::EGUIA_CENTER,irr::gui::EGUIA_CENTER);
-    windDirectionBar = new irr::gui::ScrollDial(irr::core::vector2d<irr::s32>(5*fw,10.5*fh),1.5*fh,guienv,weatherTab,GUI_ID_WINDDIRECTION_SCROLL_BAR, 360, true);
-    windDirectionBar->setMax(360);
-    windDirectionBar->setMin(0);
-    windDirectionBar->setLargeStep(45);
-    windDirectionBar->setSmallStep(5);
-    windDirectionBar->setToolTipText(language->translate("windDirection").c_str());
-
-    windSpeedBar = new irr::gui::ScrollDial(irr::core::vector2d<irr::s32>(5*fw,14*fh),1.5*fh,guienv,weatherTab,GUI_ID_WINDSPEED_SCROLL_BAR, 315, true);
-    windSpeedBar->setMax(50);
-    windSpeedBar->setMin(0);
-    windSpeedBar->setLargeStep(5);
-    windSpeedBar->setSmallStep(1);
-    windSpeedBar->setToolTipText(language->translate("windSpeed").c_str());
-
-    guienv->addStaticText(language->translate("stream").c_str(),irr::core::rect<irr::s32>(10*fw,7.5*fh,20*fw,8.5*fh),false,true,weatherTab)->setTextAlignment(irr::gui::EGUIA_CENTER,irr::gui::EGUIA_CENTER);
-    streamDirectionBar = new irr::gui::ScrollDial(irr::core::vector2d<irr::s32>(15*fw,10.5*fh),1.5*fh,guienv,weatherTab,GUI_ID_STREAMDIRECTION_SCROLL_BAR, 360, true);
-    streamDirectionBar->setMax(360);
-    streamDirectionBar->setMin(0);
-    streamDirectionBar->setLargeStep(45);
-    streamDirectionBar->setSmallStep(5);
-    streamDirectionBar->setToolTipText(language->translate("streamDirection").c_str());
-
-    streamSpeedBar = new irr::gui::ScrollDial(irr::core::vector2d<irr::s32>(15*fw,14*fh),1.5*fh,guienv,weatherTab,GUI_ID_STREAMSPEED_SCROLL_BAR, 315, true);
-    streamSpeedBar->setMax(10);
-    streamSpeedBar->setMin(0);
-    streamSpeedBar->setLargeStep(5);
-    streamSpeedBar->setSmallStep(1);
-    streamSpeedBar->setToolTipText(language->translate("streamSpeed").c_str());
-
-    guienv->addStaticText(language->translate("streamOverride").c_str(),irr::core::rect<irr::s32>(20*fw,7.5*fh,30*fw,8.5*fh),false,true,weatherTab)->setTextAlignment(irr::gui::EGUIA_CENTER,irr::gui::EGUIA_CENTER);
-    streamOverrideBox = guienv->addCheckBox(false, irr::core::rect<irr::s32>(24*fw,8.5*fh,26*fw,12.5*fh),weatherTab,GUI_ID_STREAMOVERRIDE_BOX);
-    streamOverrideBox->setToolTipText(language->translate("streamOverride").c_str());
+    windDirectionBar = addWeatherSlider(weatherTab, 0, "windDirection", GUI_ID_WINDDIRECTION_SCROLL_BAR, 360, 45, 5, fw, fh, windDirectionValue);
+    windSpeedBar = addWeatherSlider(weatherTab, 1, "windSpeed", GUI_ID_WINDSPEED_SCROLL_BAR, 50, 5, 1, fw, fh, windSpeedValue);
+    streamDirectionBar = addWeatherSlider(weatherTab, 2, "streamDirection", GUI_ID_STREAMDIRECTION_SCROLL_BAR, 360, 45, 5, fw, fh, streamDirectionValue);
+    streamSpeedBar = addWeatherSlider(weatherTab, 3, "streamSpeed", GUI_ID_STREAMSPEED_SCROLL_BAR, 25, 5, 1, fw, fh, streamSpeedValue);
 
     //Failure parts of GUI
     guienv->addButton(irr::core::rect<irr::s32>(1*fw,1*fh,35*fw,2*fh),failureTab,GUI_ID_RUDDERPUMP_1_WORKING_BUTTON,language->translate("pump1Working").c_str());
@@ -184,15 +155,31 @@ GUIMain::GUIMain(irr::IrrlichtDevice* device, Lang* language)
 
 }
 
+irr::gui::IGUIScrollBar* GUIMain::addWeatherSlider(irr::gui::IGUIElement* parent, int row, const std::string& name, irr::s32 id, irr::s32 max, irr::s32 largeStep, irr::s32 smallStep, irr::s32 fw, irr::s32 fh, irr::gui::IGUIStaticText*& valueText)
+{
+    irr::s32 top = (8.25 + 1.8*row)*fh;
+    irr::s32 bottom = top + 1.3*fh;
+
+    guienv->addStaticText(language->translate(name).c_str(),irr::core::rect<irr::s32>(1*fw,top,19.75*fw,bottom),false,false,parent)->setTextAlignment(irr::gui::EGUIA_UPPERLEFT,irr::gui::EGUIA_CENTER);
+
+    irr::gui::IGUIScrollBar* slider = guienv->addScrollBar(true,irr::core::rect<irr::s32>(20*fw,top,32*fw,bottom),parent,id);
+    slider->setMax(max);
+    slider->setMin(0);
+    slider->setLargeStep(largeStep);
+    slider->setSmallStep(smallStep);
+    slider->setToolTipText(language->translate(name).c_str());
+
+    valueText = guienv->addStaticText(L"0",irr::core::rect<irr::s32>(32.5*fw,top,35.5*fw,bottom),false,false,parent);
+    valueText->setTextAlignment(irr::gui::EGUIA_UPPERLEFT,irr::gui::EGUIA_CENTER);
+
+    return slider;
+}
+
 GUIMain::~GUIMain() 
 {
     visibilityBar->drop();
     rainBar->drop();
     weatherBar->drop();
-    windDirectionBar->drop();
-    windSpeedBar->drop();
-    streamDirectionBar->drop();
-    streamSpeedBar->drop();
     brightnessBar->drop();
 }
 
@@ -202,7 +189,7 @@ void GUIMain::updateEditBoxes()
     editBoxesNeedUpdating = true;
 }
 
-void GUIMain::updateGuiData(irr::f32 time, irr::s32 mapOffsetX, irr::s32 mapOffsetZ, irr::f32 metresPerPx, irr::f32 ownShipPosX, irr::f32 ownShipPosZ, irr::f32 ownShipHeading, const std::vector<PositionData>& buoys, const std::vector<OtherShipDisplayData>& otherShips, const std::vector<AISData>& aisData, bool mobVisible, irr::f32 mobPosX, irr::f32 mobPosZ, irr::video::ITexture* displayMapTexture, irr::s32 selectedShip, irr::s32 selectedLeg, irr::f32 terrainLong, irr::f32 terrainLongExtent, irr::f32 terrainXWidth, irr::f32 terrainLat, irr::f32 terrainLatExtent, irr::f32 terrainZWidth, irr::f32 weather, irr::f32 visibility, irr::f32 rain, irr::f32 windDirection, irr::f32 windSpeed, irr::f32 streamDirection, irr::f32 streamSpeed, bool streamOverride)
+void GUIMain::updateGuiData(irr::f32 time, irr::s32 mapOffsetX, irr::s32 mapOffsetZ, irr::f32 metresPerPx, irr::f32 ownShipPosX, irr::f32 ownShipPosZ, irr::f32 ownShipHeading, const std::vector<PositionData>& buoys, const std::vector<OtherShipDisplayData>& otherShips, const std::vector<AISData>& aisData, bool mobVisible, irr::f32 mobPosX, irr::f32 mobPosZ, irr::video::ITexture* displayMapTexture, irr::s32 selectedShip, irr::s32 selectedLeg, irr::f32 terrainLong, irr::f32 terrainLongExtent, irr::f32 terrainXWidth, irr::f32 terrainLat, irr::f32 terrainLatExtent, irr::f32 terrainZWidth, irr::f32 weather, irr::f32 visibility, irr::f32 rain, irr::f32 windDirection, irr::f32 windSpeed, irr::f32 streamDirection, irr::f32 streamSpeed)
 {
     //Show map texture
     device->getVideoDriver()->draw2DImage(displayMapTexture, irr::core::position2d<irr::s32>(0,0));
@@ -317,10 +304,13 @@ void GUIMain::updateGuiData(irr::f32 time, irr::s32 mapOffsetX, irr::s32 mapOffs
     visibilityBar->setPos(Utilities::round(visibility*10.0));
     rainBar->setPos(Utilities::round(rain*10.0));
     windDirectionBar->setPos(Utilities::round(windDirection));
+    windDirectionValue->setText(irr::core::stringw(windDirectionBar->getPos()).c_str());
     windSpeedBar->setPos(Utilities::round(windSpeed));
+    windSpeedValue->setText(irr::core::stringw(windSpeedBar->getPos()).c_str());
     streamDirectionBar->setPos(Utilities::round(streamDirection));
-    streamSpeedBar->setPos(Utilities::round(streamSpeed));
-    streamOverrideBox->setChecked(streamOverride);
+    streamDirectionValue->setText(irr::core::stringw(streamDirectionBar->getPos()).c_str());
+    streamSpeedBar->setPos(Utilities::round(streamSpeed*5.0));
+    streamSpeedValue->setText(f32To1dp(streamSpeedBar->getPos()/5.0).c_str());
 
     guienv->drawAll();
 
@@ -674,11 +664,7 @@ irr::f32 GUIMain::getStreamDirection() const {
 }
 
 irr::f32 GUIMain::getStreamSpeed() const {
-    return (irr::f32)(streamSpeedBar->getPos());
-}
-
-bool GUIMain::getStreamOverride() const {
-    return (streamOverrideBox->isChecked());
+    return (irr::f32)(streamSpeedBar->getPos())/5.0;
 }
 
 irr::f32 GUIMain::getBrightnessScaling() const {

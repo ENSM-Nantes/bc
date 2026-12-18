@@ -247,7 +247,6 @@ int main (int argc, char ** argv)
     irr::f32 windSpeed = 0;
     irr::f32 streamDirection = 0;
     irr::f32 streamSpeed = 0;
-    bool streamOverride = false;
     ShipData ownShipData;
     std::vector<PositionData> buoysData;
     std::vector<OtherShipDisplayData> otherShipsData;
@@ -270,7 +269,7 @@ int main (int argc, char ** argv)
         driver->beginScene();
 
         //Read in data from network
-        network.update(time, ownShipData, otherShipsData, buoysData, weather, visibility, rain, mobVisible, mobData, windDirection, windSpeed, streamDirection, streamSpeed, streamOverride);
+        network.update(time, ownShipData, otherShipsData, buoysData, weather, visibility, rain, mobVisible, mobData, windDirection, windSpeed, streamDirection, streamSpeed);
 
         //If listening to AIS Data, get a local copy from the AIS thread that we can pass to the controller
         if (aisPort!=0) {
@@ -281,7 +280,7 @@ int main (int argc, char ** argv)
         }
 
         //Update the internal model, and call the gui
-        controller.update(time, ownShipData, otherShipsData, buoysData, weather, visibility, rain, mobVisible, mobData, localAISData, windDirection, windSpeed, streamDirection, streamSpeed, streamOverride);
+        controller.update(time, ownShipData, otherShipsData, buoysData, weather, visibility, rain, mobVisible, mobData, localAISData, windDirection, windSpeed, streamDirection, streamSpeed);
 
         driver->endScene();
     }

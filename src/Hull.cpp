@@ -106,7 +106,7 @@ void Hull::ComputeT(const Eigen::Vector3d& aMu, const double aRho, const sGeoPar
     }
 
   /*Equation (6) and (7)*/
-  xph = -mXp0 + (mXpVV * pow(vp, 2)) + (mXpVR * vp * rp) + (mXpRR * pow(rp, 2)) + (mXpVVVV * pow(vp, 4));
+  xph = (aMu[0] < 0 ? mXp0 : -mXp0) + (mXpVV * pow(vp, 2)) + (mXpVR * vp * rp) + (mXpRR * pow(rp, 2)) + (mXpVVVV * pow(vp, 4));
   
   yph = (mYpV * vp) + (mYpR * rp) + (mYpVVV * pow(vp, 3)) + (mYpVVR * pow(vp, 2) * rp) + (mYpVRR * pow(rp, 2) * vp) + (mYpRRR * pow(rp, 3));
 

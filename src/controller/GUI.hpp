@@ -66,11 +66,10 @@ public:
         GUI_ID_WINDSPEED_SCROLL_BAR,
         GUI_ID_STREAMDIRECTION_SCROLL_BAR,
         GUI_ID_STREAMSPEED_SCROLL_BAR,
-        GUI_ID_STREAMOVERRIDE_BOX,
         GUI_ID_BRIGHTNESS_SCROLLBAR
     };
 
-    void updateGuiData(irr::f32 time, irr::s32 mapOffsetX, irr::s32 mapOffsetZ, irr::f32 metresPerPx, irr::f32 ownShipPosX, irr::f32 ownShipPosZ, irr::f32 ownShipHeading, const std::vector<PositionData>& buoys, const std::vector<OtherShipDisplayData>& otherShips, const std::vector<AISData>& aisData, bool mobVisible, irr::f32 mobPosX, irr::f32 mobPosZ, irr::video::ITexture* displayMapTexture, irr::s32 selectedShip, irr::s32 selectedLeg, irr::f32 terrainLong, irr::f32 terrainLongExtent, irr::f32 terrainXWidth, irr::f32 terrainLat, irr::f32 terrainLatExtent, irr::f32 terrainZWidth, irr::f32 weather, irr::f32 visibility, irr::f32 rain, irr::f32 windDirection, irr::f32 windSpeed, irr::f32 streamDirection, irr::f32 streamSpeed, bool streamOverride);
+    void updateGuiData(irr::f32 time, irr::s32 mapOffsetX, irr::s32 mapOffsetZ, irr::f32 metresPerPx, irr::f32 ownShipPosX, irr::f32 ownShipPosZ, irr::f32 ownShipHeading, const std::vector<PositionData>& buoys, const std::vector<OtherShipDisplayData>& otherShips, const std::vector<AISData>& aisData, bool mobVisible, irr::f32 mobPosX, irr::f32 mobPosZ, irr::video::ITexture* displayMapTexture, irr::s32 selectedShip, irr::s32 selectedLeg, irr::f32 terrainLong, irr::f32 terrainLongExtent, irr::f32 terrainXWidth, irr::f32 terrainLat, irr::f32 terrainLatExtent, irr::f32 terrainZWidth, irr::f32 weather, irr::f32 visibility, irr::f32 rain, irr::f32 windDirection, irr::f32 windSpeed, irr::f32 streamDirection, irr::f32 streamSpeed);
     void updateEditBoxes(); //Trigger an update of the edit boxes (carried out in next updateGuiData)
     irr::f32 getEditBoxCourse() const;
     irr::f32 getEditBoxSpeed() const;
@@ -86,7 +85,6 @@ public:
     irr::f32 getWindSpeed() const;
     irr::f32 getStreamDirection() const;
     irr::f32 getStreamSpeed() const;
-    bool getStreamOverride() const;
     irr::f32 getBrightnessScaling() const;
 
 private:
@@ -127,7 +125,10 @@ private:
     irr::gui::IGUIScrollBar* windSpeedBar;
     irr::gui::IGUIScrollBar* streamDirectionBar;
     irr::gui::IGUIScrollBar* streamSpeedBar;
-    irr::gui::IGUICheckBox* streamOverrideBox;
+    irr::gui::IGUIStaticText* windDirectionValue;
+    irr::gui::IGUIStaticText* windSpeedValue;
+    irr::gui::IGUIStaticText* streamDirectionValue;
+    irr::gui::IGUIStaticText* streamSpeedValue;
     irr::gui::IGUIScrollBar* brightnessBar;
     irr::f32 mapCentreX;
     irr::f32 mapCentreZ;
@@ -135,6 +136,7 @@ private:
     bool editBoxesNeedUpdating;
 
     void drawInformationOnMap(const irr::f32& time, const irr::s32& mapOffsetX, const irr::s32& mapOffsetZ, const irr::f32& metresPerPx, const irr::f32& ownShipPosX, const irr::f32& ownShipPosZ, const irr::f32& ownShipHeading, const std::vector<PositionData>& buoys, const std::vector<OtherShipDisplayData>& otherShips, const std::vector<AISData>& aisData, const irr::s32& selectedShip, const irr::s32& selectedLeg, const bool& mobVisible, const irr::f32& mobPosX, const irr::f32& mobPosZ);
+    irr::gui::IGUIScrollBar* addWeatherSlider(irr::gui::IGUIElement* parent, int row, const std::string& name, irr::s32 id, irr::s32 max, irr::s32 largeStep, irr::s32 smallStep, irr::s32 fw, irr::s32 fh, irr::gui::IGUIStaticText*& valueText);
     void updateDropDowns(const std::vector<OtherShipDisplayData>& otherShips, irr::s32 selectedShip, irr::f32 time);
     bool manuallyTriggerGUIEvent(irr::gui::IGUIElement* caller, irr::gui::EGUI_EVENT_TYPE eType);
     std::wstring f32To3dp(irr::f32 value);

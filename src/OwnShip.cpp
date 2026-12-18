@@ -386,8 +386,9 @@ void OwnShip::Update(sTime& aTime, float aTideHeight, float aWeather, Wind *aWin
       float streamScaling = fmax(0, fmin(1, getDepth(mTerrain))); // Reduce effect as water gets shallower
       stream *= streamScaling;
       // Convert this into stream axial and lateral speed
-      float axialStream = stream.X * sin(mEta[2] * irr::core::DEGTORAD) + stream.Y * cos(mEta[2] * irr::core::DEGTORAD); // Stream in ahead direction
-      float lateralStream = stream.X * cos(mEta[2] * irr::core::DEGTORAD) - stream.Y * sin(mEta[2] * irr::core::DEGTORAD);// Stream in stbd direction
+      float axialStream = stream.X * sin(mEta[2]) + stream.Y * cos(mEta[2]); // Stream in ahead direction
+
+      aSolver->SetStream(stream.Y, stream.X);
 
       mSpeedThroughWater = mMu[0] - axialStream;
 

@@ -27,7 +27,6 @@
 
 Tide::Tide()
 {
-  mIsStreamOverride = false;
   mStreamOverrideDirection = 0;
   mStreamOverrideSpeed = 0;
   tideHeight = 0;
@@ -157,19 +156,14 @@ irr::f32 Tide::getStreamOverrideSpeed() const
   return mStreamOverrideSpeed;
 }
 
-void Tide::setStreamOverride(bool aStreamOverride)
-{
-  mIsStreamOverride = aStreamOverride;
-}
-
 bool Tide::getStreamOverride() const
 {
-  return mIsStreamOverride;
+  return mStreamOverrideSpeed > 0;
 }
 
 irr::core::vector2df Tide::getTidalStream(irr::f32 longitude, irr::f32 latitude, uint64_t requestTime) const
 {
-  if(mIsStreamOverride)
+  if(getStreamOverride())
     {
       irr::core::vector2df overrideStream;
       overrideStream.X = sin(mStreamOverrideDirection*irr::core::DEGTORAD)*mStreamOverrideSpeed*KTS_TO_MPS;

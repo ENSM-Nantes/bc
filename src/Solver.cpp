@@ -14,6 +14,7 @@ Solver::Solver()
   mDt = 0;
   mTCol << 0, 0, 0;
   mTWindDrag << 0, 0, 0;
+  mStream << 0, 0;
   mShip = NULL;
 }
 
@@ -25,6 +26,7 @@ Solver::Solver(Ship* aShip)
   mDt = 0;
   mTCol << 0, 0, 0;
   mTWindDrag << 0, 0, 0;
+  mStream << 0, 0;
   Init(aShip);
 }
 
@@ -45,6 +47,8 @@ Eigen::VectorXd Solver::DiffEq(const Eigen::VectorXd& aVectEtaMu)
 {
   const Eigen::Vector3d vEta(aVectEtaMu[0],aVectEtaMu[1],aVectEtaMu[2]);
   const Eigen::Vector3d vMu(aVectEtaMu[3],aVectEtaMu[4],aVectEtaMu[5]);
+  const Eigen::Vector3d vStream = GetStreamInShipAxes(vEta[2]);
+  const Eigen::Vector3d vMuWater = vMu - vStream;
   Eigen::Matrix3d matRotPsi;
   Eigen::Matrix3d matC;
   Eigen::Vector3d vEtaP;
@@ -65,9 +69,9 @@ Eigen::VectorXd Solver::DiffEq(const Eigen::VectorXd& aVectEtaMu)
   matC << 0, -(mShip->getM() + mShip->getMY())*vMu[2], -xG*mShip->getM()*vMu[2],
     (mShip->getM() + mShip->getMX())*vMu[2], 0, 0, xG*mShip->getM()*vMu[2], 0, 0;
   
-  mShip->getHull().ComputeT(vMu, RHO_SW, mShip->getGeoParams(), mShip->getRollAngle());
-  mShip->getPropeller("port").ComputeT(vMu, RHO_SW, mShip->getGeoParams());
-  mShip->getRudder().ComputeT(vMu, RHO_SW, mShip->getGeoParams(), mShip->getPropeller("port"));
+  mShip->getHull().ComputeT(vMuWater, RHO_SW, mShip->getGeoParams(), mShip->getRollAngle());
+  mShip->getPropeller("port").ComputeT(vMuWater, RHO_SW, mShip->getGeoParams());
+  mShip->getRudder().ComputeT(vMuWater, RHO_SW, mShip->getGeoParams(), mShip->getPropeller("port"));
 
   /*Sukas 2019 - Equation 14*/
   mT << mShip->getHull().getT() + mShip->getPropeller().getT() + mShip->getRudder().getT();
@@ -91,7 +95,7 @@ Eigen::VectorXd Solver::DiffEq(const Eigen::VectorXd& aVectEtaMu)
       Eigen::Vector3d fPropStbd = {0,0,0};
       Eigen::Vector3d tYaw = {0, 0, 0};
 
-      mShip->getPropeller("starboard").ComputeT(vMu, RHO_SW, mShip->getGeoParams());
+      mShip->getPropeller("starboard").ComputeT(vMuWater, RHO_SW, mShip->getGeoParams());
       mT += mShip->getPropeller("starboard").getT();
 
       fPropStbd = mShip->getPropeller("starboard").getT();
@@ -108,7 +112,7 @@ Eigen::VectorXd Solver::DiffEq(const Eigen::VectorXd& aVectEtaMu)
     {
       Eigen::Vector3d tYaw = {0, 0, 0};
 
-      mShip->getRudder("starboard").ComputeT(vMu, RHO_SW, mShip->getGeoParams(), mShip->getPropeller("starboard"));
+      mShip->getRudder("starboard").ComputeT(vMuWater, RHO_SW, mShip->getGeoParams(), mShip->getPropeller("starboard"));
       mT += mShip->getRudder("starboard").getT();
 
       tYaw[2] = ((1 - mShip->getRudder().getDeductionFactor()) *
@@ -121,7 +125,7 @@ Eigen::VectorXd Solver::DiffEq(const Eigen::VectorXd& aVectEtaMu)
   //Add Thruster
   if(mShip->getThruster().HasThruster())
     {
-      mShip->getThruster().ComputeT(vMu, RHO_SW, mShip->getGeoParams());
+      mShip->getThruster().ComputeT(vMuWater, RHO_SW, mShip->getGeoParams());
       mT += mShip->getThruster().GetT();
     }
 
@@ -131,7 +135,9 @@ Eigen::VectorXd Solver::DiffEq(const Eigen::VectorXd& aVectEtaMu)
   //Add Wind drag
   mT += mTWindDrag;
   
-  vMuP = mShip->getInvMatM() * (mT - (matC * vMu));/*Sukas 2019 : Equation 15*/
+  vMuP = mShip->getInvMatM() * (mT - (matC * vMuWater));/*Sukas 2019 : Equation 15*/
+  vMuP[0] += vMu[2] * vStream[1];
+  vMuP[1] -= vMu[2] * vStream[0];
   
   catVect.resize(vEtaP.size() + vMuP.size());
   catVect << vEtaP, vMuP;
@@ -142,6 +148,18 @@ Eigen::VectorXd Solver::DiffEq(const Eigen::VectorXd& aVectEtaMu)
 void Solver::SetDeltaT(double aDt)
 {
   mDt = aDt;
+}
+
+void Solver::SetStream(double aStreamNorth, double aStreamEast)
+{
+  mStream << aStreamNorth, aStreamEast;
+}
+
+Eigen::Vector3d Solver::GetStreamInShipAxes(double aHeading) const
+{
+  return Eigen::Vector3d(mStream[0]*cos(aHeading) + mStream[1]*sin(aHeading),
+			 mStream[1]*cos(aHeading) - mStream[0]*sin(aHeading),
+			 0);
 }
 
 void Solver::Run(sTime& aTime, Eigen::Vector3d aEta, Eigen::Vector3d aMu, float aColX, float aColY, float aColN, Wind* aWind)
@@ -218,7 +236,9 @@ void Solver::SolveRoll(void)
           init = true;
       }
 
-      accLat = (prevSpeedLat-mMu[1])/mDt;
+      const Eigen::Vector3d vStream = GetStreamInShipAxes(mEta[2]);
+
+      accLat = (prevSpeedLat-mMu[1])/mDt - mMu[2]*vStream[0];
       zR = mShip->getGeoParams().d - (mShip->getRudder().getSpanLength()/2);
       zH = mShip->getGeoParams().d/2;
   
@@ -233,7 +253,7 @@ void Solver::SolveRoll(void)
 		 (b44*speedRoll) -
 		 (c44*mShip->getRollAngle()) -
 		 ((zR-mShip->getGeoParams().zG)*mShip->getRudder().getT()[1]) +
-		 ((zH-mShip->getGeoParams().zG)*(mShip->getMY()*accLat + mShip->getMX()*mMu[0]*mMu[2]))
+		 ((zH-mShip->getGeoParams().zG)*(mShip->getMY()*accLat + mShip->getMX()*(mMu[0]-vStream[0])*mMu[2]))
 		 )
 	/(mShip->getIxx()+mShip->getJxx());
       

@@ -55,7 +55,6 @@ struct GUIData {
     irr::f32 windSpeed;
     irr::f32 streamDirection;
     irr::f32 streamSpeed;
-    bool streamOverride;
     bool radarOn;
     irr::f32 radarRangeNm;
     irr::f32 radarGain;
@@ -152,7 +151,6 @@ public:
         GUI_ID_WINDSPEED_SCROLL_BAR,
         GUI_ID_STREAMDIRECTION_SCROLL_BAR,
         GUI_ID_STREAMSPEED_SCROLL_BAR,
-        GUI_ID_STREAMOVERRIDE_BOX,
         GUI_ID_MAGNIFICATION_SCROLL_BAR,
         GUI_ID_SHOW_INTERFACE_BUTTON,
         GUI_ID_HIDE_INTERFACE_BUTTON,
@@ -301,7 +299,11 @@ private:
     irr::gui::IGUIScrollBar* windSpeedScrollbar;
     irr::gui::IGUIScrollBar* streamDirectionScrollbar;
     irr::gui::IGUIScrollBar* streamSpeedScrollbar;
-    irr::gui::IGUICheckBox* streamOverride;
+    irr::gui::IGUIStaticText* windDirectionValue;
+    irr::gui::IGUIStaticText* windSpeedValue;
+    irr::gui::IGUIStaticText* streamDirectionValue;
+    irr::gui::IGUIStaticText* streamSpeedValue;
+    irr::gui::IGUIScrollBar* addWeatherSlider(irr::gui::IGUIElement* parent, int row, const std::string& name, irr::s32 id, irr::s32 max, irr::s32 largeStep, irr::s32 smallStep, irr::gui::IGUIStaticText*& valueText);
     irr::gui::HeadingIndicator* headingIndicator;
 
     irr::gui::IGUIScrollBar* magnificationScrollbar;

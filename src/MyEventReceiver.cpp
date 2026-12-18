@@ -241,11 +241,6 @@ bool MyEventReceiver::OnEvent(const irr::SEvent &event)
                     model->getLines()->getSelectedLine(),
                     ((irr::gui::IGUICheckBox *)event.GUIEvent.Caller)->isChecked());
             }
-
-            if (id == GUIMain::GUI_ID_STREAMOVERRIDE_BOX) 
-            {
-                model->getTide()->setStreamOverride(((irr::gui::IGUICheckBox *)event.GUIEvent.Caller)->isChecked());
-            }
         }
 
         if (event.GUIEvent.EventType == irr::gui::EGET_SCROLL_BAR_CHANGED)
@@ -351,7 +346,7 @@ bool MyEventReceiver::OnEvent(const irr::SEvent &event)
             }
             if (id == GUIMain::GUI_ID_STREAMSPEED_SCROLL_BAR)
             {
-                model->getTide()->setStreamOverrideSpeed(((irr::gui::IGUIScrollBar *)event.GUIEvent.Caller)->getPos());
+                model->getTide()->setStreamOverrideSpeed(((irr::gui::IGUIScrollBar *)event.GUIEvent.Caller)->getPos() / 5.0);
             }   
             if (id == GUIMain::GUI_ID_MAGNIFICATION_SCROLL_BAR)
             {   

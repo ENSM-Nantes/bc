@@ -32,6 +32,26 @@ GUIMain::GUIMain()
 
 }
 
+irr::gui::IGUIScrollBar* GUIMain::addWeatherSlider(irr::gui::IGUIElement* parent, int row, const std::string& name, irr::s32 id, irr::s32 max, irr::s32 largeStep, irr::s32 smallStep, irr::gui::IGUIStaticText*& valueText)
+{
+  irr::s32 top = (0.16 + 0.033*row)*sh;
+  irr::s32 bottom = top + 0.027*sh;
+
+  guienv->addStaticText(language->translate(name).c_str(),irr::core::rect<irr::s32>(0.005*su,top,0.125*su,bottom),false,false,parent)->setTextAlignment(irr::gui::EGUIA_UPPERLEFT,irr::gui::EGUIA_CENTER);
+
+  irr::gui::IGUIScrollBar* slider = guienv->addScrollBar(true,irr::core::rect<irr::s32>(0.13*su,top,0.29*su,bottom),parent,id);
+  slider->setMax(max);
+  slider->setMin(0);
+  slider->setLargeStep(largeStep);
+  slider->setSmallStep(smallStep);
+  slider->setToolTipText(language->translate(name).c_str());
+
+  valueText = guienv->addStaticText(L"0",irr::core::rect<irr::s32>(0.295*su,top,0.325*su,bottom),false,false,parent);
+  valueText->setTextAlignment(irr::gui::EGUIA_UPPERLEFT,irr::gui::EGUIA_CENTER);
+
+  return slider;
+}
+
 void GUIMain::load(irr::IrrlichtDevice* device, OwnShip *aOwnShip, Lines *aLines, Lang* language, std::vector<std::string>* logMessages, bool controlsHidden, bool showTideHeight, bool hasBowThruster, bool hasSternThruster, bool showCollided, bool vr3dMode, float fontScale)
 {
   mOwnShip = aOwnShip;
@@ -445,38 +465,10 @@ void GUIMain::load(irr::IrrlichtDevice* device, OwnShip *aOwnShip, Lines *aLines
   visibilityScrollbar->setSmallStep(1);
   visibilityScrollbar->setToolTipText(language->translate("visibility").c_str());
 
-  // Wind direction and speed    
-  windDirectionScrollbar = new irr::gui::ScrollDial(irr::core::vector2d<irr::s32>(0.26*su,0.06*sh),0.0175*su,guienv,extraControlsTabWeather,GUI_ID_WINDDIRECTION_SCROLL_BAR, 360, true);
-  windDirectionScrollbar->setMax(360);
-  windDirectionScrollbar->setMin(0);
-  windDirectionScrollbar->setLargeStep(45);
-  windDirectionScrollbar->setSmallStep(5);
-  windDirectionScrollbar->setToolTipText(language->translate("windDirection").c_str());
-
-  windSpeedScrollbar = new irr::gui::ScrollDial(irr::core::vector2d<irr::s32>(0.26*su,0.12*sh),0.0175*su,guienv,extraControlsTabWeather,GUI_ID_WINDSPEED_SCROLL_BAR,315, true);
-  windSpeedScrollbar->setMax(50);
-  windSpeedScrollbar->setMin(0);
-  windSpeedScrollbar->setLargeStep(5);
-  windSpeedScrollbar->setSmallStep(1);
-  windSpeedScrollbar->setToolTipText(language->translate("windSpeed").c_str());
-
-  // Tidal stream override
-  streamDirectionScrollbar = new irr::gui::ScrollDial(irr::core::vector2d<irr::s32>(0.30*su,0.06*sh),0.0175*su,guienv,extraControlsTabWeather,GUI_ID_STREAMDIRECTION_SCROLL_BAR, 360, true);
-  streamDirectionScrollbar->setMax(360);
-  streamDirectionScrollbar->setMin(0);
-  streamDirectionScrollbar->setLargeStep(45);
-  streamDirectionScrollbar->setSmallStep(5);
-  streamDirectionScrollbar->setToolTipText(language->translate("streamDirection").c_str());
-
-  streamSpeedScrollbar = new irr::gui::ScrollDial(irr::core::vector2d<irr::s32>(0.30*su,0.12*sh),0.0175*su,guienv,extraControlsTabWeather,GUI_ID_STREAMSPEED_SCROLL_BAR, 315, true);
-  streamSpeedScrollbar->setMax(10);
-  streamSpeedScrollbar->setMin(0);
-  streamSpeedScrollbar->setLargeStep(5);
-  streamSpeedScrollbar->setSmallStep(1);
-  streamSpeedScrollbar->setToolTipText(language->translate("streamSpeed").c_str());
-
-  streamOverride = guienv->addCheckBox(false, irr::core::rect<irr::s32>(0.29*su,0.01*sh,0.31*su,0.03*sh),extraControlsTabWeather,GUI_ID_STREAMOVERRIDE_BOX);
-  streamOverride->setToolTipText(language->translate("streamOverride").c_str());
+  windDirectionScrollbar = addWeatherSlider(extraControlsTabWeather, 0, "windDirection", GUI_ID_WINDDIRECTION_SCROLL_BAR, 360, 45, 5, windDirectionValue);
+  windSpeedScrollbar = addWeatherSlider(extraControlsTabWeather, 1, "windSpeed", GUI_ID_WINDSPEED_SCROLL_BAR, 50, 5, 1, windSpeedValue);
+  streamDirectionScrollbar = addWeatherSlider(extraControlsTabWeather, 2, "streamDirection", GUI_ID_STREAMDIRECTION_SCROLL_BAR, 360, 45, 5, streamDirectionValue);
+  streamSpeedScrollbar = addWeatherSlider(extraControlsTabWeather, 3, "streamSpeed", GUI_ID_STREAMSPEED_SCROLL_BAR, 25, 5, 1, streamSpeedValue);
 
   //Add buttons to control rudder failures etc.
   irr::gui::IGUITab* extraControlsTabRudder = extraControlsTabControl->addTab(language->translate("rudderFailure").c_str());
@@ -808,10 +800,6 @@ GUIMain::~GUIMain()
   weatherScrollbar->drop();
   visibilityScrollbar->drop();
   rainScrollbar->drop();
-  windDirectionScrollbar->drop();
-  windSpeedScrollbar->drop();
-  streamDirectionScrollbar->drop();
-  streamSpeedScrollbar->drop();
 
   radarGainScrollbar->drop();
   radarClutterScrollbar->drop();
@@ -1202,11 +1190,14 @@ void GUIMain::updateGuiData(GUIData* guiData)
   visibilityScrollbar->setPos(Utilities::round(guiData->visibility*10.0)); //Visibility scroll bar is 1-101, visibility is 0.1 to 10.1 Nm
 
   windDirectionScrollbar->setPos(Utilities::round(guiData->windDirection));
+  windDirectionValue->setText(irr::core::stringw(windDirectionScrollbar->getPos()).c_str());
   windSpeedScrollbar->setPos(Utilities::round(guiData->windSpeed));
+  windSpeedValue->setText(irr::core::stringw(windSpeedScrollbar->getPos()).c_str());
 
   streamDirectionScrollbar->setPos(Utilities::round(guiData->streamDirection));
-  streamSpeedScrollbar->setPos(Utilities::round(guiData->streamSpeed));
-  streamOverride->setChecked(guiData->streamOverride);
+  streamDirectionValue->setText(irr::core::stringw(streamDirectionScrollbar->getPos()).c_str());
+  streamSpeedScrollbar->setPos(Utilities::round(guiData->streamSpeed*5.0));
+  streamSpeedValue->setText(f32To1dp(streamSpeedScrollbar->getPos()/5.0).c_str());
 
 
   // DEE vvvvv  this should display the rate of turn data on the screen

@@ -68,7 +68,6 @@ public:
   irr::f32 getStreamOverrideDirection() const;
   void setStreamOverrideSpeed(irr::f32 streamSpeed); //Nm/h
   irr::f32 getStreamOverrideSpeed() const;
-  void setStreamOverride(bool streamOverride);
   bool getStreamOverride() const;
 
   
@@ -84,7 +83,6 @@ private:
   irr::f32 meanRangeSprings; //For tidal stream
   irr::f32 meanRangeNeaps;  //For tidal stream
   irr::f32 getTideGradient(uint64_t absoluteTime) const; //return der(TideHeight) (in ?? units)
-  bool mIsStreamOverride;
   irr::f32 mStreamOverrideDirection; //0-360
   irr::f32 mStreamOverrideSpeed; //Nm
 

@@ -574,7 +574,6 @@ void SimulationModel::update()
   mGuiData->windSpeed = mWind->getTrueSpeed();
   mGuiData->streamDirection = mTide->getStreamOverrideDirection();
   mGuiData->streamSpeed = mTide->getStreamOverrideSpeed();
-  mGuiData->streamOverride = mTide->getStreamOverride();
   mGuiData->radarRangeNm = mRadarCalculation->getRangeNm();
   mGuiData->radarGain = mRadarCalculation->getGain();
   mGuiData->radarClutter = mRadarCalculation->getClutter();
@@ -643,11 +642,10 @@ void SimulationModel::updateFromNetwork(eCmdMsg aMsgType, void* aDataCmd)
         if(dataWeather->weather >= 0) {setWeather(dataWeather->weather);}
 	if(dataWeather->rain >= 0) {setRain(dataWeather->rain);}
 	if(dataWeather->visibility > 0) {setVisibility(dataWeather->visibility);}
-	if(dataWeather->windSpeed > 0) {mWind->setTrueSpeed(dataWeather->windSpeed);}
-	if(dataWeather->windDirection > 0) {mWind->setTrueDirection(dataWeather->windDirection);}
-	if(dataWeather->streamDirection > 0) {mTide->setStreamOverrideDirection(dataWeather->streamDirection);}
-	if(dataWeather->streamSpeed > 0) {mTide->setStreamOverrideSpeed(dataWeather->streamSpeed);}
-	if(dataWeather->streamOverrideInt > 0) {mTide->setStreamOverride(dataWeather->streamOverrideInt);}
+	if(dataWeather->windSpeed >= 0) {mWind->setTrueSpeed(dataWeather->windSpeed);}
+	if(dataWeather->windDirection >= 0) {mWind->setTrueDirection(dataWeather->windDirection);}
+	if(dataWeather->streamDirection >= 0) {mTide->setStreamOverrideDirection(dataWeather->streamDirection);}
+	if(dataWeather->streamSpeed >= 0) {mTide->setStreamOverrideSpeed(dataWeather->streamSpeed);}
 
 	break;
       }
@@ -911,7 +909,6 @@ void SimulationModel::updateFromNetwork(eCmdMsg aMsgType, void* aDataCmd)
 	mWind->setTrueDirection(dataMasterCmds->weather.windDirection);
 	mTide->setStreamOverrideDirection(dataMasterCmds->weather.streamDirection);
 	mTide->setStreamOverrideSpeed(dataMasterCmds->weather.streamSpeed);
-	mTide->setStreamOverride(dataMasterCmds->weather.streamOverrideInt);
 	
 	/************************************************************************/
 	mCamera->setView(dataMasterCmds->view.view);
